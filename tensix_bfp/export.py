@@ -831,7 +831,15 @@ def convert_layer(md, v, i, raw, store, log, method="exp", bfp8="rtn"):
     for n, pr in fam.linears.items():
         k = p + n + ".weight"
         if k not in sd:
-            continue
+            if n.startswith(fam.unused(md.hf, i)):
+                continue
+            if fam.name == "qwen3_5":
+                inactive = (
+                    "self_attn." if md.hf.layer_types[i] == "linear_attention" else "linear_attn."
+                )
+                if n.startswith(inactive):
+                    continue
+            raise ValueError(f"missing projection {fam.prefix}{k}")
         sd[k] = rounded(n, sd[k], v.of(pr.group, i), pr.site)
     return sd
 
