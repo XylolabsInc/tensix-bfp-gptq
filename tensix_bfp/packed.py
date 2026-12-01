@@ -244,8 +244,8 @@ def _record_problems(packed, rec):
         return [f"orientation {rec.get('orientation')!r}: one of {ORIENTATIONS}"]
     if not isinstance(shape, list) or len(shape) not in (2, 3):
         return [f"stored_shape {shape!r}: 2 or 3 axes"]
-    if any(type(n) is not int for n in shape):
-        return [f"stored_shape {shape!r}: integer axes"]
+    if any(type(n) is not int or n < 1 for n in shape):
+        return [f"stored_shape {shape!r}: positive integer axes"]
     r, c = shape[-2:] if rec["orientation"] == "as_stored" else shape[:-3:-1]
     if rec.get("packed_shape") != [r, c] or r % TILE or c % TILE:
         return [f"packed_shape {rec.get('packed_shape')!r}: {[r, c]}, both multiples of {TILE}"]
