@@ -244,6 +244,8 @@ def _record_problems(packed, rec):
         return [f"orientation {rec.get('orientation')!r}: one of {ORIENTATIONS}"]
     if not isinstance(shape, list) or len(shape) not in (2, 3):
         return [f"stored_shape {shape!r}: 2 or 3 axes"]
+    if any(type(n) is not int for n in shape):
+        return [f"stored_shape {shape!r}: integer axes"]
     r, c = shape[-2:] if rec["orientation"] == "as_stored" else shape[:-3:-1]
     if rec.get("packed_shape") != [r, c] or r % TILE or c % TILE:
         return [f"packed_shape {rec.get('packed_shape')!r}: {[r, c]}, both multiples of {TILE}"]
@@ -449,7 +451,11 @@ def verify(model_dir):
                             problems.append(f"{name}: a U8 tensor {PACK_JSON} does not list")
                         continue
                     checked += 1
-                    problems += [f"{name}: {p}" for p in check_tensor(g.get_tensor(name), rec)]
+                    try:
+                        issues = check_tensor(g.get_tensor(name), rec)
+                    except (OSError, TypeError, ValueError, SafetensorError) as e:
+                        issues = [str(e)]
+                    problems += [f"{name}: {p}" for p in issues]
     except (OSError, TypeError, ValueError, SafetensorError) as e:
         problems.append(str(e))
     return problems, checked
