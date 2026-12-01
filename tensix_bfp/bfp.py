@@ -72,7 +72,8 @@ def bfp_search(x, mant_bits, cands=(0, -1), block=16):
             q = bfp(b, mant_bits, block)
         else:
             q = bfp_forced(b, (shared + c).expand_as(b), mant_bits)
-            q = torch.where(exp == 0, torch.zeros_like(q), q)
+            # A forced exponent below 1 produces subnormals, which the packer flushes.
+            q = torch.where((exp == 0) | (shared + c <= 0), torch.zeros_like(q), q)
         err = (q - b).pow(2).sum(1, keepdim=True)
         if best is None:
             best, best_err = q, err
