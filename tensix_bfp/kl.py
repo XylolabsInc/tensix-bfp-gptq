@@ -21,6 +21,7 @@ bf16 checkpoint's (answers.export_files_clean, answers.weights_check).
 import argparse
 import gc
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import torch
 
@@ -28,20 +29,25 @@ from . import answers
 from .export import Model, load_config
 
 
-def ref_logprobs(model_dir, seqs, first, device):
-    """The bf16 model's log-probabilities at the scored positions of each sequence, float32 on
-    the CPU ([n - first, vocab] each: positions first - 1 .. n - 2 predict tokens first .. n - 1)."""
+def ref_logprobs(model_dir, seqs, first, device, cache_dir):
+    """Save float32 CPU log-probabilities for the scored positions and read them on iteration.
+
+    Each sequence has shape [n - first, vocab]: positions first - 1 .. n - 2 predict tokens
+    first .. n - 1.
+    """
     m, _ = answers.load_hf(model_dir, device)
-    out = []
+    paths = []
     with torch.no_grad():
         for ids, f in zip(seqs, first, strict=True):
             lg = m(input_ids=torch.tensor([ids], device=device)).logits[0, f - 1 : len(ids) - 1]
-            out.append(torch.log_softmax(lg.float(), -1).cpu())
+            path = cache_dir / f"{len(paths)}.pt"
+            torch.save(torch.log_softmax(lg.float(), -1).cpu(), path)
+            paths.append(path)
     del m
     gc.collect()
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
-    return out
+    return (torch.load(path, weights_only=True) for path in paths)
 
 
 def kl_rows(model, seqs, first, refs, device):
@@ -87,10 +93,11 @@ def main(argv=None):
     md = Model(cfg, a.base, "cpu", a.data)
     names, seqs, first = md.eval_tokens()
     answers.export_files_clean(a.model)
-    refs = ref_logprobs(a.base, seqs, first, a.device)
-    m, _ = answers.load_hf(a.model, a.device)
-    answers.weights_check(m.state_dict(), a.model, a.base)
-    rows = kl_rows(m, seqs, first, refs, a.device)
+    with TemporaryDirectory(prefix="tensix-bfp-kl-") as cache_dir:
+        refs = ref_logprobs(a.base, seqs, first, a.device, Path(cache_dir))
+        m, _ = answers.load_hf(a.model, a.device)
+        answers.weights_check(m.state_dict(), a.model, a.base)
+        rows = kl_rows(m, seqs, first, refs, a.device)
     lines = ["sequence\tpositions\tKL\ttop1\ttop5"]
     for (name, k), (n, kl, t1, t5) in zip(names, rows, strict=True):
         lines.append(f"{name}_{k}\t{n}\t{kl:.6f}\t{t1:.6f}\t{t5:.6f}")
