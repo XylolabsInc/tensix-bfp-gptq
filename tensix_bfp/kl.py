@@ -29,14 +29,14 @@ from .export import Model, load_config
 
 
 def ref_logprobs(model_dir, seqs, first, device):
-    """The bf16 model's log-probabilities at the scored positions of each sequence, float16 on
+    """The bf16 model's log-probabilities at the scored positions of each sequence, float32 on
     the CPU ([n - first, vocab] each: positions first - 1 .. n - 2 predict tokens first .. n - 1)."""
     m, _ = answers.load_hf(model_dir, device)
     out = []
     with torch.no_grad():
         for ids, f in zip(seqs, first, strict=True):
             lg = m(input_ids=torch.tensor([ids], device=device)).logits[0, f - 1 : len(ids) - 1]
-            out.append(torch.log_softmax(lg.float(), -1).half().cpu())
+            out.append(torch.log_softmax(lg.float(), -1).cpu())
     del m
     gc.collect()
     if torch.cuda.is_available():
