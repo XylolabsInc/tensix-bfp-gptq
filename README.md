@@ -213,6 +213,11 @@ This runs the config's evaluation sequences through the bf16 original and the ex
 the mean KL(bf16 || export) over the full vocabulary, top-1 agreement and top-5 overlap, per
 sequence, per text and overall. Sequences come raw, or as the model's reply in its chat template.
 
+The CLI writes reference log-probabilities to temporary files under `TMPDIR` when it names
+a writable directory. Allow about 16 GiB for 16 sequences with 1,024 scored positions each
+and a 262,144-token vocabulary. A RAM-backed `/tmp` keeps the spool in memory. Set `TMPDIR`
+to a disk-backed directory to save RAM.
+
 ### Answer check
 
 ```
