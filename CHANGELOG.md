@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+### Fixed
+- `answers` refuses a verdict when the main reference run lacks a selected item.
+- An RTN export fails on a missing expected projection, and `--no-tf32` turns TF32 off in a reused interpreter.
+- `bfp_search` flushes a forced candidate whose shared exponent field is zero, as the packer does.
+- `kl` keeps reference log-probabilities in float32, spooled to temporary files so host memory
+  stays at two sequences. KL and top-5 overlap can differ slightly from earlier releases.
+  Identical models report KL 0. `ref_logprobs` now requires a `cache_dir` and returns a one-shot
+  iterator.
+- `packed.verify` checks each tensor record separately, and reports a malformed shape field or a record with zero experts
+  instead of raising.
+
 ## 0.4.1 (2026-11-28)
 
 ### Fixed
