@@ -782,7 +782,9 @@ def main(argv=None):
     p.add_argument("--thinking", action="store_true", help="the reasoning items, thinking on")
     c = sub.add_parser("score")
     c.add_argument("run", type=Path)
-    c.add_argument("--ref", type=Path)
+    c.add_argument(
+        "--ref", type=Path, help="the bf16 reference run (must include all items for its mode)"
+    )
     c.add_argument("--think", type=Path, help="the export's thinking-on run")
     c.add_argument("--think-ref", type=Path, help="the bf16 model's thinking-on run")
     c.add_argument("--json", type=Path)
@@ -814,7 +816,9 @@ def main(argv=None):
     ref = ref_run = None
     if a.ref:
         ref_run = json.loads(a.ref.read_text(encoding="utf-8"))
-        ref, _ = score_run(ref_run)
+        ref, ref_missing = score_run(ref_run)
+        if ref_missing:
+            raise SystemExit(f"reference run missing items: {ref_missing}")
     by = {x["id"]: x for x in run["items"]}
     rby = {x["id"]: x for x in ref_run["items"]} if ref_run else None
     think = None
@@ -822,7 +826,9 @@ def main(argv=None):
     if a.think and a.think_ref:
         trun = json.loads(a.think.read_text(encoding="utf-8"))
         tref = json.loads(a.think_ref.read_text(encoding="utf-8"))
-        think = (score_run(trun)[0], score_run(tref)[0])
+        tres, _ = score_run(trun)
+        tref_res, _ = score_run(tref)
+        think = (tres, tref_res)
         problems.append(load_problem(trun, tref))
     v = (
         verdict(res, ref, by, rby, load_set().get("clear_margin"), think)
