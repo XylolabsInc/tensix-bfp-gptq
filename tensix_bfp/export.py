@@ -965,13 +965,13 @@ def save_head(md, v, d, nw, w, manifest, manifest_format):
 
 def set_tf32(device, on):
     """TF32 for float32 matmuls on a CUDA device (the published exports were made with it on)."""
-    if not str(device).startswith("cuda") or not on:
+    if not str(device).startswith("cuda"):
         return
     m = torch.backends.cuda.matmul
     if hasattr(m, "fp32_precision"):
-        m.fp32_precision = "tf32"
+        m.fp32_precision = "tf32" if on else "ieee"
     else:
-        m.allow_tf32 = True
+        m.allow_tf32 = bool(on)
 
 
 def export(
