@@ -14,7 +14,7 @@
 
 </div>
 
-This tool quantizes the linear layers of a Hugging Face LLM to TT-NN's block floating point formats,
+tensix-bfp-gptq quantizes the linear layers of a Hugging Face LLM to TT-NN's block floating point formats,
 `ttnn.bfloat4_b` (BFP4) and `ttnn.bfloat8_b` (BFP8), with GPTQ or round to nearest. The output is an
 ordinary bf16 safetensors checkpoint whose values already sit on the grid. TT-NN packs it without
 quantizing again, and transformers on a CPU or GPU runs exactly the weights the NPU will run.
@@ -29,9 +29,8 @@ the 16. Each value keeps a sign and a mantissa with an explicit leading one: 3 b
 BFP8, so 4.5 and 8.5 bits a weight. `tensix_bfp.bfp.bfp()` matches tt-metal's host packer bit for bit.
 
 GPTQ (Frantar et al., 2022) quantizes one input channel at a time and spreads each column's error
-over the columns not yet quantized. For
-BFP4 the default method `exp` also tries each block's exponent one step lower and keeps whichever
-gives the smaller error.
+over the columns not yet quantized. For BFP4 the default method `exp` also tries each block's
+exponent one step lower and keeps whichever gives the smaller error.
 
 The values stay exact wherever a runtime packs them as `[in, out]` at their own format or a wider
 one: `ttnn.as_tensor`, tt-transformers with `--use_hf_rope`, and the tt-metal demos at matching
@@ -123,7 +122,7 @@ The other options:
   GPTQ.
 - `--manifest-format 1|2`: whether `quant4.json` records the LM head's source tensor (2, the
   default, does).
-- Use `--no-tf32` to turn off TF32 for float32 matrix multiplications.
+- `--no-tf32`: turns off TF32 for float32 matrix multiplications.
 
 `--method` and `--bfp8` apply to the LM head as they do to every layer projection: a bfp4 head is
 rounded like a bfp4 projection, a bfp8 head like a bfp8 projection, and a bf16 head is not rounded.
@@ -154,22 +153,27 @@ python tools/pack_tensix.py EXPORT_DIR [--device]  # ttnn: pack each matrix, unp
 ```
 
 Both tools accept projection names with or without `.weight`, including fused expert parameters.
-Both tools check separately stored numbered experts and a quantized LM head. The head uses
-`lm_head_tensor` from manifest format 2, or `lm_head.weight` in older manifests. `--layers` limits
-the layer projections; the quantized head is still checked. A missing or ambiguous declared
-projection fails the check. Both tools also check every `bfp4` or `bfp8` matrix listed under
-`global_linears` in `quant4.json` (a projection outside the decoder layers, such as Gemma 4's
-`per_layer_model_projection`); `--layers` does not limit them. A tensor the manifest names more
-than once (as a global linear, an extra matrix or the LM head, say) is checked and counted once.
-Both tools likewise check every `bfp4` or `bfp8` matrix under `extra` (matrices outside the
-numbered layers, named by their full tensor name) and counts it in the total; a declared one
-missing from the weight map fails. The tools check each matrix in its stored row order, except a
-fused q/k/v projection when `quant4.json` has a top-level `qkv_row_order`.
+They also check:
+
+- separately stored numbered experts;
+- a quantized LM head: `lm_head_tensor` from manifest format 2, or `lm_head.weight` in older
+  manifests;
+- every `bfp4` or `bfp8` matrix listed under `global_linears` in `quant4.json` (a projection
+  outside the decoder layers, such as Gemma 4's `per_layer_model_projection`);
+- every `bfp4` or `bfp8` matrix under `extra` (matrices outside the numbered layers, named by
+  their full tensor name), counted in the total.
+
+`--layers` limits the layer projections; the quantized head and the global linears are still
+checked. A missing or ambiguous declared projection fails the check, and so does a declared `extra`
+matrix missing from the weight map. A tensor the manifest names more than once (as a global
+linear, an extra matrix or the LM head, say) is checked and counted once. The tools check each
+matrix in its stored row order, except a fused q/k/v projection when `quant4.json` has a top-level
+`qkv_row_order`.
 
 Some exports store the fused `self_attn.q_k_v_proj` in the base model's row order while its values lie
 on the block-float grid only in another row order. `qkv_row_order` names that order. The supported
 value `"spark-llama"` puts each rotary pair side by side in the q and k heads before checking or
-packing and leaves the v rows in place. Both tools use the stored row order when the field is absent.
+packing and leaves the v rows in place.
 
 ### Packed checkpoints
 
