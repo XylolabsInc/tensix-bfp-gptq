@@ -19,7 +19,7 @@
 - `tools/pack_tensix.py --cache-dir` names each TT-NN cache file by the tensor, its format,
   dtype, shape and bytes as packed. It used the tensor name alone, and `ttnn.as_tensor` loads an
   existing file, so a rerun with the same cache directory after a weight or the `qkv_row_order`
-  changed packed and checked the old data. Cache files written by 0.4.0 are not reused.
+  changed round-tripped the old data. Cache files written by 0.4.0 are not reused.
 - `pack` and `unpack` of `tensix_bfp/packed.py` give the output directory the destination's
   mode. It was left 0700, the mode of the staging directory, so other users could not read it.
 - `bfp()` returns +0.0 for a value that rounds to zero, as tt-metal's packer stores it; a
@@ -47,7 +47,7 @@
 
 - `tests/test_bfp.py`: directed edge vectors for `bfp()` in both formats (ties, the clamp at the top
   code, subnormal inputs flushed to zero, zero blocks, one non-zero value, both signs), with
-  expected values frozen from stock TT-NN 0.81.1 and checked again when ttnn is installed.
+  expected values frozen from stock TT-NN 0.81.1 and compared with ttnn again when it is installed.
 - `tools/verify_grid.py` and `tools/pack_tensix.py` apply a declared `qkv_row_order` to fused q/k/v
   projections before checking or packing. Both tools now check the quantized matrices listed under
   `global_linears` and `extra` in `quant4.json`.
@@ -61,7 +61,7 @@
   options. A `bfloat4_b` head matches with `--method gptq` or with GPTQ disabled, and a `bfloat8_b`
   head matches with `--bfp8 rtn` or with `--bfp8 gptq` and GPTQ disabled. The other settings
   round the head differently and can change its weights, so reevaluate accuracy if they change.
-- Shard names of `model.safetensors.index.json` are checked when the index is read: a name that
+- Shard names of `model.safetensors.index.json` are inspected when the index is read: a name that
   is not a plain `.safetensors` file name (a path separator, `..`, an absolute path) is refused
   with a `ValueError` naming it, by `packed.py`, `tools/pack_tensix.py` and `tools/verify_grid.py`.
   `unpack` and `pack` also refuse a symbolic-link output directory or output shard path, and
@@ -88,8 +88,8 @@
   console script is `tensix-bfp-packed`.
 - `tests/test_packed.py`, and a check in `tests/test_ttnn_pack.py` that the packed bytes are the
   ones TT-NN writes to its weight cache.
-- `DEVELOPMENT.md`, how the repository is developed and checked, and `ORIGINS.md`, where every
-  file comes from.
+- `DEVELOPMENT.md`, how the repository is developed and how a release is reviewed before it is
+  published, and `ORIGINS.md`, where every file comes from.
 
 ### Changed
 

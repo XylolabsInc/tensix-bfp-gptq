@@ -118,8 +118,7 @@ The formats are `bf16`, `bfp8` and `bfp4`. Unnamed groups stay bf16 (Qwen3.5's `
 The other options:
 
 - `--method exp|gptq`: BFP4 GPTQ with the exponent search (the default) or without it.
-- `--bfp8 rtn|exp|gptq`: BFP8 with round to nearest (the default), with the exponent search, or with
-  GPTQ.
+- `--bfp8 rtn|exp|gptq`: BFP8 with round to nearest (the default), the exponent search or GPTQ.
 - `--manifest-format 1|2`: whether `quant4.json` records the LM head's source tensor (2, the
   default, does).
 - `--no-tf32`: turns off TF32 for float32 matrix multiplications.
@@ -163,12 +162,12 @@ They also check:
 - every `bfp4` or `bfp8` matrix under `extra` (matrices outside the numbered layers, named by
   their full tensor name), counted in the total.
 
-`--layers` limits the layer projections; the quantized head and the global linears are still
-checked. A missing or ambiguous declared projection fails the check, and so does a declared `extra`
-matrix missing from the weight map. A tensor the manifest names more than once (as a global
-linear, an extra matrix or the LM head, say) is checked and counted once. The tools check each
-matrix in its stored row order, except a fused q/k/v projection when `quant4.json` has a top-level
-`qkv_row_order`.
+`--layers` limits the layer projections, not the quantized head, the global linears or the `extra`
+matrices. A missing or ambiguous declared projection fails the check, and so does a declared
+`extra` matrix missing from the weight map. A tensor the manifest names more than once (as a
+global linear, an extra matrix or the LM head, say) goes through the check once and counts once.
+The tools check each matrix in its stored row order, except a fused q/k/v projection when
+`quant4.json` has a top-level `qkv_row_order`.
 
 Some exports store the fused `self_attn.q_k_v_proj` in the base model's row order while its values lie
 on the block-float grid only in another row order. `qkv_row_order` names that order. The supported

@@ -11,17 +11,17 @@
 
 Every file is ours. No file is copied from another code base: the GPTQ step implements the algorithm of Frantar
 et al., 2022 (arXiv:2210.17323) from the paper, and the BFP rounding follows TT-NN's `bfloat8_b` and
-`bfloat4_b` formats and is checked against stock ttnn's own packing. The code calls the public APIs of torch,
+`bfloat4_b` formats and is compared with stock ttnn's own packing. The code calls the public APIs of torch,
 safetensors, tokenizers, transformers and ttnn.
 
 ## Files
 
 One row per tracked file, except `LICENSE` (the text of the Apache License, Version 2.0), `NOTICE`, this file and
 `DEVELOPMENT.md`; `tests/test_origins.py` checks that each appears exactly once. "Source" names the file a row follows
-or is adapted from. "Lines checked" counts the lines of 30 or more characters (whitespace-normalized), every line
+or is adapted from. "Lines compared" counts the lines of 30 or more characters (whitespace-normalized), every line
 counted, duplicates included; "Lines in tt-metal" counts those also found in the tt-metal tree described below.
 
-| File | Class | Source | Lines checked | Lines in tt-metal | Notes |
+| File | Class | Source | Lines compared | Lines in tt-metal | Notes |
 |---|---|---|---|---|---|
 | `.gitignore` | ours |  | 0 | 0 | ignore patterns |
 | `AGENTS.md` | ours |  | 40 | 0 | instructions for coding agents |
@@ -49,18 +49,18 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tensix_bfp/__init__.py` | ours |  | 5 | 1 | package marker |
 | `tensix_bfp/answers.json` | ours |  | 47 | 0 | the answer-check items, written for this repository |
 | `tensix_bfp/answers.py` | ours |  | 377 | 10 | the answer check (answers.json's items, greedy, against the bf16 model) |
-| `tensix_bfp/bfp.py` | ours |  | 69 | 1 | TT-NN's bfloat8_b and bfloat4_b rounding in torch, written from TT-NN's documented format and checked against stock ttnn's own packing (`tests/test_ttnn_pack.py`) |
+| `tensix_bfp/bfp.py` | ours |  | 69 | 1 | TT-NN's bfloat8_b and bfloat4_b rounding in torch, written from TT-NN's documented format and compared with stock ttnn's own packing (`tests/test_ttnn_pack.py`) |
 | `tensix_bfp/data.py` | ours |  | 86 | 4 | downloads the calibration and evaluation texts at run time; no text is shipped |
 | `tensix_bfp/export.py` | ours |  | 505 | 13 | the exporter and its model families, through transformers' public API |
 | `tensix_bfp/gptq.py` | ours |  | 93 | 1 | GPTQ (Frantar et al., 2022, arXiv:2210.17323), implemented from the paper |
 | `tensix_bfp/kl.py` | ours |  | 58 | 2 | mean KL, top-1 and top-5 against the bf16 model; its sequences are cut as llama.cpp's perplexity tool cuts them (the behavior, not its code) |
 | `tensix_bfp/ministral3.py` | ours |  | 39 | 3 | Ministral 3's release to a text-only checkpoint |
-| `tensix_bfp/packed.py` | ours |  | 384 | 7 | packed checkpoints in TT-NN's tile byte layout, written to a written spec of our own design, checked against tt-metal v0.81.1's public packer source and stock ttnn (`tests/test_ttnn_pack.py`); holds the one list of declared tensors (`declared_tensors`) that both check tools use, so it still runs alone |
+| `tensix_bfp/packed.py` | ours |  | 384 | 7 | packed checkpoints in TT-NN's tile byte layout, written to a written spec of our own design, compared with tt-metal v0.81.1's public packer source and stock ttnn (`tests/test_ttnn_pack.py`); holds the one list of declared tensors (`declared_tensors`) that both check tools use, so it still runs alone |
 | `tests/test_bfp.py` | ours |  | 119 | 4 | adds directed edge vectors frozen from TT-NN 0.81.1 (ties, clamp, subnormal flush, zeros, signs), compared by bit pattern so that a zero's sign counts |
 | `tests/test_cache_paths.py` | ours |  | 40 | 7 | cache confinement, directory creation, and a new cache file for a changed weight, with a stand-in for ttnn |
 | `tests/test_check_tools.py` | ours |  | 206 | 15 | adds the row-order, global-linear and extra-matrix tests |
 | `tests/test_data.py` | ours |  | 20 | 1 |  |
-| `tests/test_declared_sections.py` | ours |  | 164 | 4 | every declared section is packed and checked, conflicting formats and qkv_row_order exports are refused |
+| `tests/test_declared_sections.py` | ours |  | 164 | 4 | every declared section is packed and run through `packed.verify` and `tools/verify_grid.py`, conflicting formats and qkv_row_order exports are refused |
 | `tests/test_export_tiny.py` | ours |  | 121 | 8 |  |
 | `tests/test_gptq.py` | ours |  | 39 | 4 |  |
 | `tests/test_head_rounding.py` | ours |  | 114 | 7 | the LM head goes through the routine its format and the options name, on its grid, and unchanged for --method gptq --bfp8 rtn |
@@ -72,7 +72,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tools/row_order.py` | ours |  | 46 | 1 | the `spark-llama` row order of a fused q/k/v projection, written to a written spec of our own design from the public Spark-X2.6-4B config and model code; shared by both check tools |
 | `tools/verify_grid.py` | ours |  | 59 | 4 | checks that every quantized matrix is on its grid; applies a declared `qkv_row_order`; checks every declared section through `packed.py`'s `declared_tensors` |
 
-## How it was checked
+## Method
 
 The counts in 1 and 2 are from a run on 2026-11-25 over the files of this tree (on `d214f19` with this change), against
 the version this repository pins, tt-metal v0.81.1. The table's two count columns are from the recount in 4.
@@ -84,13 +84,13 @@ the version this repository pins, tt-metal v0.81.1. The table's two count column
    [IST-DASLab/gptq](https://github.com/IST-DASLab/gptq) (commit `2d65066`, 41),
    [AutoGPTQ](https://github.com/AutoGPTQ/AutoGPTQ) (commit `9f7d370`, 172) and
    [llama.cpp](https://github.com/ggml-org/llama.cpp) (commit `d3c3e24`, 4,152). Of 3,215 lines
-   checked, 131 are found in tt-metal's tree and 8 only in one of the other four trees. The lines found
+   compared, 131 are found in tt-metal's tree and 8 only in one of the other four trees. The lines found
    are license headers, import lines, calls of public APIs and common idioms.
 2. **Tokens.** Each of the 23 `.py`, `.cpp`, `.h` and `.sh` files was compared with every Python, C, C++, CUDA and
    shell file of the same trees as a set of distinct 10-token sequences (comments dropped, and docstrings for Python):
    at most 3.70 % of a file's distinct sequences occur in any one upstream file (the highest is `tests/test_data.py`, closest
-   to `tt-metal/models/demos/unet_3d/demo/config.py`; a file of 20 lines checked, so few sequences); 6 files reach 2.5 % or more. Among
-   the files of class "ours" with 50 or more lines checked, the highest is 3.37 % (`tools/pack_tensix.py`).
+   to `tt-metal/models/demos/unet_3d/demo/config.py`; a file of 20 lines compared, so few sequences); 6 files reach 2.5 % or more. Among
+   the files of class "ours" with 50 or more lines compared, the highest is 3.37 % (`tools/pack_tensix.py`).
 3. **v0.3.0.** The release adds or changes `CHANGELOG.md`, `DEVELOPMENT.md`, `ORIGINS.md`, `README.md`,
    `pyproject.toml`, `tensix_bfp/__init__.py`, `tensix_bfp/export.py`, `tensix_bfp/packed.py`,
    `tests/test_bfp.py`, `tests/test_check_tools.py`, `tests/test_declared_sections.py`,
@@ -109,7 +109,7 @@ the version this repository pins, tt-metal v0.81.1. The table's two count column
    recounted for every row with the line comparison in 1, against tt-metal's source tree at tag `v0.81.1` (24,522
    text files) and the `ttnn` 0.81.1 wheel's runtime tree (5,489). The rows of files changed since their last count,
    by v0.4.0 or by this release, now hold current counts; the other rows came out as before. Of 3,543 lines
-   checked, 145 are found in tt-metal's tree. One line this release adds is among them: the new test in
+   compared, 145 are found in tt-metal's tree. One line this release adds is among them: the new test in
    `tests/test_cache_paths.py` writes the index file with the same line as the test before it. The other four
    trees of 1 and the token comparison of 2 were not run again.
 
