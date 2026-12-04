@@ -63,9 +63,9 @@ For tt-metal older than v0.83, `soc_descriptor.yaml` must sit beside the simulat
 
 | Config `family` | Models | Configs |
 |---|---|---|
-| `qwen3` | Qwen3 dense | `qwen3-4b`, `qwen3-8b` |
+| `qwen3` | Qwen3 dense | `qwen3-0.6b`, `qwen3-4b`, `qwen3-8b`, `qwen3-14b` |
 | `qwen2` | Qwen2.5 (q, k and v biases kept as stored) | `qwen25-7b` |
-| `qwen3_5` | Qwen3.5 / Qwen3.8 dense (Gated DeltaNet and gated attention) | `qwen35-4b`, `qwen35-9b`, `qwen38-27b`, `arete-27b` |
+| `qwen3_5` | Qwen3.5 / Qwen3.8 dense (Gated DeltaNet and gated attention) | `qwen35-0.8b`, `qwen35-4b`, `qwen35-9b`, `qwen38-27b`, `arete-27b` |
 | `gemma4` | Gemma 4 E2B, E4B, 31B | `gemma4-e2b`, `gemma4-e2b-qat`, `gemma4-e4b`, `gemma4-31b` |
 | `gemma4_unified` | Gemma 4 12B | `gemma4-12b` |
 | `ministral3` | Ministral 3 (text model, from a text-only copy) | `ministral3-14b` |
