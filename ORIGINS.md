@@ -42,6 +42,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `configs/qwen25-7b.toml` | ours |  | 1 | 0 | the export configuration of a published checkpoint |
 | `configs/qwen3-0.6b.toml` | ours |  | 9 | 0 | the export configuration of a published checkpoint |
 | `configs/qwen3-14b.toml` | ours |  | 9 | 0 | the export configuration of a published checkpoint |
+| `configs/qwen3-32b.toml` | ours |  | 9 | 0 | the export configuration of a published checkpoint |
 | `configs/qwen3-4b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
 | `configs/qwen3-8b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
 | `configs/qwen35-0.8b.toml` | ours |  | 10 | 0 | the export configuration of a published checkpoint |
@@ -80,8 +81,8 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 The counts in 1 and 2 are from a run on 2026-11-25 over the files of this tree (on `d214f19` with this change), against
 the version this repository pins, tt-metal v0.81.1. The table's two count columns are from the recount in 4, except
 the rows of `README.md` and `CHANGELOG.md`, which are from 5.
-The rows of `configs/qwen3-0.6b.toml`, `configs/qwen3-14b.toml` and `configs/qwen35-0.8b.toml` were counted on
-2026-12-04 the same way against tt-metal v0.81.1.
+The rows of `configs/qwen3-0.6b.toml`, `configs/qwen3-14b.toml`, `configs/qwen3-32b.toml` and
+`configs/qwen35-0.8b.toml` were counted on 2026-12-04 the same way against tt-metal v0.81.1.
 
 1. **Line comparison.** Every line of 30 or more characters (whitespace-normalized), every line counted and duplicates
    included, of each file in the table was looked up in tt-metal v0.81.1 (its source checkout at tag `v0.81.1`,

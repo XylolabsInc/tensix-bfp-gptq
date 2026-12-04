@@ -1,0 +1,26 @@
+[model]
+name = "qwen3-32b"
+family = "qwen3"
+[calib]
+texts = ["calib_en", "calib2_en", "calib_ko", "calib2_ko"]
+tokens = 65536
+seq = 1024
+[eval]
+tokens = 1024
+chunks = 4
+formats = ["raw", "chat"]
+[quant]
+damp = 0.1
+prep_cache = false
+variants = [
+  "all=bfp4,lm_head=bf16,gptq",
+]
+# The texts this config's published export was made and evaluated with, fetched on 2026-12-04
+# (python -m tensix_bfp.data fetch). The Korean extracts differ from the hashes data.py records.
+[calib.sha256]
+calib_en = "88fa1a10cacc84b916b9d730259190ade358373a9797cfdb96049e17762529d6"
+calib2_en = "db23f5c21d4e567433b63469178f2a63253c4299bad6acbf39ef19211368df11"
+calib_ko = "6fe4933fc11f930dc681f9e83ca6631d9ce07b1acbd20756e3c9857d621a4ab1"
+calib2_ko = "e95cefafda971e7618737118960c619872fa7bce8e905aef189c8ad696cfdffe"
+eval_en = "cb700e96eb44e3c39a4dd0cfd811896a7eef67cbf8c1d2c4b5739a3449a34386"
+eval_ko = "45670bb0cfcfe7e6328119c4ae5afb3b35c16ae03dfb8a48b93fdd9b7ae9c3cf"
