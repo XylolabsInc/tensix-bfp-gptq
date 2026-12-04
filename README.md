@@ -16,12 +16,11 @@
 
 tensix-bfp-gptq quantizes the linear layers of a Hugging Face LLM to TT-NN's block floating point formats,
 `ttnn.bfloat4_b` (BFP4) and `ttnn.bfloat8_b` (BFP8), with GPTQ or round to nearest. The output is an
-ordinary bf16 safetensors checkpoint whose values already sit on the grid. TT-NN packs it without
+ordinary bf16 safetensors checkpoint whose values already sit on the grid: TT-NN packs it without
 quantizing again, and transformers on a CPU or GPU runs exactly the weights the NPU will run.
-
 Development rules and file origins are in [DEVELOPMENT.md](DEVELOPMENT.md) and [ORIGINS.md](ORIGINS.md).
 
-## How it works
+## Format and method
 
 TT-NN computes `x @ W` with `W` laid out `[in, out]`, the transpose of a PyTorch `Linear` weight. In
 tile layout, each block of 16 consecutive values in a row shares one 8-bit exponent, the largest of
@@ -45,12 +44,10 @@ pip install ".[ttnn]"    # also ttnn 0.81.1, for tools/pack_tensix.py and the tt
 pip install ".[test]"    # pytest
 ```
 
-The package needs Python 3.11 or later. The packing tool and TT-NN tests need `ttnn` 0.81.1.
-Install it with `.[ttnn]` under Python 3.12 on Linux x86_64 with glibc 2.34 or later.
-
-ttnn packs on the host but still needs a Tenstorrent card or Tenstorrent's simulator. Without a
-card, use [ttsim](https://github.com/tenstorrent/ttsim) (v1.16.0). Device round trips
-(`--device`, the DRAM test) also need SFPI 7.89.0:
+The package needs Python 3.11 or later; the `ttnn` extra needs Python 3.12 on Linux x86_64 with
+glibc 2.34 or later. ttnn packs on the host but still needs a Tenstorrent card or Tenstorrent's
+simulator, [ttsim](https://github.com/tenstorrent/ttsim) (v1.16.0). Device round trips (`--device`,
+the DRAM test) also need SFPI 7.89.0:
 
 ```
 curl -LO https://github.com/tenstorrent/ttsim/releases/download/v1.16.0/libttsim_bh.so
@@ -62,9 +59,9 @@ tar -xJf sfpi_7.89.0_x86_64_debian.txz -C "$(python -c 'import os, ttnn; print(o
 
 For tt-metal older than v0.83, `soc_descriptor.yaml` must sit beside the simulator library.
 
-## Supported models
+## Models
 
-| config `family` | models | configs |
+| Config `family` | Models | Configs |
 |---|---|---|
 | `qwen3` | Qwen3 dense | `qwen3-4b`, `qwen3-8b` |
 | `qwen2` | Qwen2.5 (q, k and v biases kept as stored) | `qwen25-7b` |
@@ -101,8 +98,8 @@ python -m tensix_bfp.export --config configs/qwen3-4b.toml --model Qwen3-4B --ou
     --variant all=bfp4,lm_head=bf16,gptq [--device DEVICE] [--data DIR]
 ```
 
-`--model` is the original checkpoint. The exporter processes one decoder layer at a time. Allow
-enough memory for that layer and its calibration activations.
+`--model` is the original checkpoint. The exporter processes one decoder layer at a time, so memory
+must hold one layer and its calibration activations.
 
 A variant is a comma list:
 
@@ -178,8 +175,8 @@ packing and leaves the v rows in place.
 
 A packed checkpoint, as the Hugging Face model repos carry it, stores each BFP4 or BFP8 matrix as
 the tile bytes TT-NN keeps for it, 4.5 or 8.5 bits a weight, instead of bf16 values on the grid.
-`tensix_bfp/packed.py` reads and writes it with torch and safetensors only. It also works copied
-on its own, and each model repo ships it.
+`tensix_bfp/packed.py` reads and writes it with torch and safetensors only, also when copied on its
+own; each model repo ships it.
 
 ```
 python -m tensix_bfp.packed verify PACKED_DIR             # decode and check every packed tensor
@@ -198,13 +195,14 @@ the SHA-256 of its decoded bf16 values. Every other tensor is stored as it was.
 
 Decoding gives the bf16 export bit for bit, except that a `-0.0` loads as `+0.0`: TT-NN stores
 zeros with sign 0. `verify` checks each tensor's hash, and that its bytes are the ones TT-NN
-writes for its values. `pack` packs the matrices that `quant4.json` lists, transposed to TT-NN's
-`[in, out]`, and covers every declared section (layer projections, the LM head, `global_linears` and
-`extra`); an export whose `quant4.json` has a `qkv_row_order` cannot be packed with `packed.pack`,
-and `tools/pack_tensix.py` is the tool that applies it. Matrices whose sides are not multiples of
-32 stay bf16. `--at-pack` also rounds the bf16 tensors whose names match, as TT-NN rounds them
-when it packs them (for example a drafter's `mtp.*` matrices), and records that in
-`tensix_pack.json`.
+writes for its values.
+
+`pack` packs the matrices that `quant4.json` lists, transposed to TT-NN's `[in, out]`, and covers
+every declared section (layer projections, the LM head, `global_linears` and `extra`). Matrices
+whose sides are not multiples of 32 stay bf16. `--at-pack` also rounds the bf16 tensors whose names
+match, as TT-NN rounds them when it packs them (for example a drafter's `mtp.*` matrices), and
+records that in `tensix_pack.json`. `packed.pack` cannot pack an export whose `quant4.json` has a
+`qkv_row_order`; `tools/pack_tensix.py` applies that order.
 
 ### KL divergence
 
@@ -212,14 +210,13 @@ when it packs them (for example a drafter's `mtp.*` matrices), and records that 
 python -m tensix_bfp.kl --config configs/qwen3-4b.toml --base Qwen3-4B --model Qwen3-4B-BFP4 [--device DEVICE]
 ```
 
-This runs the config's evaluation sequences through the bf16 original and the export. It prints
-the mean KL(bf16 || export) over the full vocabulary, top-1 agreement and top-5 overlap, per
-sequence, per text and overall. Sequences come raw, or as the model's reply in its chat template.
+The config's evaluation sequences run through the bf16 original and the export, raw or as the
+model's reply in its chat template. The output is the mean KL(bf16 || export) over the full
+vocabulary, top-1 agreement and top-5 overlap, per sequence, per text and overall.
 
-The CLI writes reference log-probabilities to temporary files under `TMPDIR` when it names
-a writable directory. Allow about 16 GiB for 16 sequences with 1,024 scored positions each
-and a 262,144-token vocabulary. A RAM-backed `/tmp` keeps the spool in memory. Set `TMPDIR`
-to a disk-backed directory to save RAM.
+Reference log-probabilities are spooled to temporary files under `TMPDIR` when it names a writable
+directory: about 16 GiB for 16 sequences with 1,024 scored positions each and a 262,144-token
+vocabulary. A RAM-backed `/tmp` keeps the spool in memory; a disk-backed `TMPDIR` saves RAM.
 
 ### Answer check
 
@@ -236,19 +233,23 @@ logit gap is under 1.0 are near ties and do not count. With `run --thinking` for
 (`score --think ... --think-ref ...`), a reasoning item lost with thinking off is pardoned when the
 export gets it right with thinking on. `prompts` writes the token ids for another runner.
 
-## Reproducing a published export
+## Reproduce a published export
 
 Use torch 2.10, transformers 5.22.1, safetensors 0.8.0, tokenizers 0.23.3, and calibration texts
 that match the recorded hashes. For Qwen3.5, also use flash-linear-attention 0.6.0.
 Take the variant from the export's `quant4.json`. Its `rounding.method` maps to `--method` and
 `rounding.bfp8` to `--bfp8`. If the manifest has no `lm_head_tensor`, pass `--manifest-format 1`.
 
-The LM head from v0.2.0 or earlier can be reproduced in all three formats with
-`--method gptq --bfp8 rtn`. A `bf16` head is stored without BFP rounding and matches the earlier head
-with any rounding options. A `bfloat4_b` head follows `--method` when GPTQ is enabled. It matches
-the earlier head with `--method gptq` or with GPTQ disabled. A `bfloat8_b` head follows `--bfp8` and
-matches the earlier head with `--bfp8 rtn` or with `--bfp8 gptq` and GPTQ disabled. The other settings
-round the head differently and can change its weights, so reevaluate accuracy if they change.
+`--method gptq --bfp8 rtn` reproduces the LM head of v0.2.0 or earlier in all three formats:
+
+| Head | Rounding | Same as the earlier head with |
+|---|---|---|
+| `bf16` | none | any rounding options |
+| `bfloat4_b` | follows `--method` when GPTQ is enabled | `--method gptq`, or GPTQ disabled |
+| `bfloat8_b` | follows `--bfp8` | `--bfp8 rtn`, or `--bfp8 gptq` with GPTQ disabled |
+
+Other settings round the head differently and can change its weights; reevaluate accuracy after
+changing them.
 
 ## Tests
 
@@ -259,4 +260,4 @@ python tests/test_ttnn_pack.py   # the ttnn tests alone
 
 ## License
 
-Apache-2.0, see `LICENSE`.
+Apache-2.0 ([LICENSE](LICENSE)).

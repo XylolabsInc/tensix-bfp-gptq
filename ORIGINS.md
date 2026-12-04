@@ -25,9 +25,9 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 |---|---|---|---|---|---|
 | `.gitignore` | ours |  | 0 | 0 | ignore patterns |
 | `AGENTS.md` | ours |  | 40 | 0 | instructions for coding agents |
-| `CHANGELOG.md` | ours |  | 58 | 0 | documentation |
+| `CHANGELOG.md` | ours |  | 66 | 0 | documentation |
 | `CLAUDE.md` | ours |  | 0 | 0 | symbolic link to AGENTS.md |
-| `README.md` | ours |  | 145 | 0 | documentation |
+| `README.md` | ours |  | 149 | 0 | documentation |
 | `assets/xylolabs-lockup-dark.svg` | ours |  | 1 | 0 | Xylolabs' logo, hand-written SVG; no generator script |
 | `assets/xylolabs-lockup.svg` | ours |  | 1 | 0 | Xylolabs' logo, hand-written SVG; no generator script |
 | `configs/arete-27b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
@@ -75,7 +75,8 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 ## Method
 
 The counts in 1 and 2 are from a run on 2026-11-25 over the files of this tree (on `d214f19` with this change), against
-the version this repository pins, tt-metal v0.81.1. The table's two count columns are from the recount in 4.
+the version this repository pins, tt-metal v0.81.1. The table's two count columns are from the recount in 4, except
+the rows of `README.md` and `CHANGELOG.md`, which are from 5.
 
 1. **Line comparison.** Every line of 30 or more characters (whitespace-normalized), every line counted and duplicates
    included, of each file in the table was looked up in tt-metal v0.81.1 (its source checkout at tag `v0.81.1`,
@@ -112,6 +113,9 @@ the version this repository pins, tt-metal v0.81.1. The table's two count column
    compared, 145 are found in tt-metal's tree. One line this release adds is among them: the new test in
    `tests/test_cache_paths.py` writes the index file with the same line as the test before it. The other four
    trees of 1 and the token comparison of 2 were not run again.
+5. **README wording, 2026-12-04.** `README.md`, reworded, and `CHANGELOG.md`, changed since 4, were counted again
+   with the line comparison in 1 against the same tt-metal source tree and `ttnn` wheel runtime tree. None of
+   their 215 lines compared is found there.
 
 ## Third-party model code and configs
 
