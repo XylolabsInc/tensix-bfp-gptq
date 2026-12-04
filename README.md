@@ -15,10 +15,9 @@
 </div>
 
 tensix-bfp-gptq quantizes the linear layers of a Hugging Face LLM to TT-NN's block floating point formats,
-`ttnn.bfloat4_b` (BFP4) and `ttnn.bfloat8_b` (BFP8), with GPTQ or round to nearest. The output is an
-ordinary bf16 safetensors checkpoint whose values already sit on the grid: TT-NN packs it without
-quantizing again, and transformers on a CPU or GPU runs exactly the weights the NPU will run.
-Development rules and file origins are in [DEVELOPMENT.md](DEVELOPMENT.md) and [ORIGINS.md](ORIGINS.md).
+`ttnn.bfloat4_b` (BFP4) and `ttnn.bfloat8_b` (BFP8), with GPTQ or round to nearest. The output is a
+bf16 safetensors checkpoint whose values already sit on the grid: TT-NN packs it without quantizing
+again, and transformers runs the same weights.
 
 ## Format and method
 
@@ -89,7 +88,7 @@ here. `tensix_bfp/data.py` records each file's source and SHA-256.
 
 Calibration takes `[calib] tokens` tokens, split evenly over `[calib] texts` in sequences of
 `[calib] seq`. For Llama, Ministral 3 and Gemma 4, each sequence starts with the begin-of-sequence
-token, as in llama.cpp's perplexity tool.
+token.
 
 ### Export
 
@@ -120,9 +119,8 @@ The other options:
   default, does).
 - `--no-tf32`: turns off TF32 for float32 matrix multiplications.
 
-`--method` and `--bfp8` apply to the LM head as they do to every layer projection: a bfp4 head is
-rounded like a bfp4 projection, a bfp8 head like a bfp8 projection, and a bf16 head is not rounded.
-For a tied head, quantizing the head also quantizes the shared embedding; both use the same values.
+`--method` and `--bfp8` also apply to the LM head. Quantizing a tied head also quantizes the shared
+embedding.
 
 The output loads with transformers like the original:
 
@@ -148,28 +146,14 @@ python tools/verify_grid.py EXPORT_DIR             # torch only: every listed ma
 python tools/pack_tensix.py EXPORT_DIR [--device]  # ttnn: pack each matrix, unpack, compare
 ```
 
-Both tools accept projection names with or without `.weight`, including fused expert parameters.
-They also check:
+Both tools cover the layer projections (fused experts and separately stored experts included), a
+quantized LM head, and the `bfp4` and `bfp8` matrices under `global_linears` and `extra` in
+`quant4.json`. `--layers` limits the layer projections only. A missing or ambiguous declared
+projection fails.
 
-- separately stored numbered experts;
-- a quantized LM head: `lm_head_tensor` from manifest format 2, or `lm_head.weight` in older
-  manifests;
-- every `bfp4` or `bfp8` matrix listed under `global_linears` in `quant4.json` (a projection
-  outside the decoder layers, such as Gemma 4's `per_layer_model_projection`);
-- every `bfp4` or `bfp8` matrix under `extra` (matrices outside the numbered layers, named by
-  their full tensor name), counted in the total.
-
-`--layers` limits the layer projections, not the quantized head, the global linears or the `extra`
-matrices. A missing or ambiguous declared projection fails the check, and so does a declared
-`extra` matrix missing from the weight map. A tensor the manifest names more than once (as a
-global linear, an extra matrix or the LM head, say) goes through the check once and counts once.
-The tools check each matrix in its stored row order, except a fused q/k/v projection when
-`quant4.json` has a top-level `qkv_row_order`.
-
-Some exports store the fused `self_attn.q_k_v_proj` in the base model's row order while its values lie
-on the block-float grid only in another row order. `qkv_row_order` names that order. The supported
-value `"spark-llama"` puts each rotary pair side by side in the q and k heads before checking or
-packing and leaves the v rows in place.
+`qkv_row_order` in `quant4.json` names the row order in which a fused `self_attn.q_k_v_proj` lies
+on the grid. The supported value, `"spark-llama"`, puts each rotary pair side by side in the q and
+k heads and leaves the v rows in place.
 
 ### Packed checkpoints
 
@@ -193,16 +177,14 @@ one for each 16-value row of its four 16x16 faces, then the values: a sign and a
 magnitude each. `tensix_pack.json` records each packed tensor's format, shapes, orientation and
 the SHA-256 of its decoded bf16 values. Every other tensor is stored as it was.
 
-Decoding gives the bf16 export bit for bit, except that a `-0.0` loads as `+0.0`: TT-NN stores
-zeros with sign 0. `verify` checks each tensor's hash, and that its bytes are the ones TT-NN
-writes for its values.
+Decoding gives the bf16 export bit for bit, except that a `-0.0` loads as `+0.0`. `verify` compares
+each tensor's hash and its bytes with the ones TT-NN writes for its values.
 
-`pack` packs the matrices that `quant4.json` lists, transposed to TT-NN's `[in, out]`, and covers
-every declared section (layer projections, the LM head, `global_linears` and `extra`). Matrices
-whose sides are not multiples of 32 stay bf16. `--at-pack` also rounds the bf16 tensors whose names
-match, as TT-NN rounds them when it packs them (for example a drafter's `mtp.*` matrices), and
-records that in `tensix_pack.json`. `packed.pack` cannot pack an export whose `quant4.json` has a
-`qkv_row_order`; `tools/pack_tensix.py` applies that order.
+`pack` packs the matrices that `quant4.json` lists (layer projections, the LM head,
+`global_linears` and `extra`), transposed to TT-NN's `[in, out]`. Matrices whose sides are not
+multiples of 32 stay bf16. `--at-pack` also rounds the bf16 tensors whose names match (for example
+a drafter's `mtp.*` matrices) and records that in `tensix_pack.json`. `packed.pack` cannot pack an
+export whose `quant4.json` has a `qkv_row_order`; `tools/pack_tensix.py` applies that order.
 
 ### KL divergence
 
@@ -214,9 +196,8 @@ The config's evaluation sequences run through the bf16 original and the export, 
 model's reply in its chat template. The output is the mean KL(bf16 || export) over the full
 vocabulary, top-1 agreement and top-5 overlap, per sequence, per text and overall.
 
-Reference log-probabilities are spooled to temporary files under `TMPDIR` when it names a writable
-directory: about 16 GiB for 16 sequences with 1,024 scored positions each and a 262,144-token
-vocabulary. A RAM-backed `/tmp` keeps the spool in memory; a disk-backed `TMPDIR` saves RAM.
+Reference log-probabilities are spooled to temporary files under `TMPDIR`: about 16 GiB for 16
+sequences with 1,024 scored positions each and a 262,144-token vocabulary.
 
 ### Answer check
 
@@ -226,12 +207,12 @@ python -m tensix_bfp.answers run Qwen3-4B-BFP4 --tokenizer Qwen3-4B --out export
 python -m tensix_bfp.answers score export.json --ref bf16.json
 ```
 
-The check runs 33 fixed prompts in English and Korean with known answers, answered greedily
-(`tensix_bfp/answers.json`; one paraphrases Frederick's bat-and-ball problem, 2005). An export loses
-an item when it gets wrong, or breaks, an answer the bf16 model gets right. Items where bf16's top-2
-logit gap is under 1.0 are near ties and do not count. With `run --thinking` for both models
-(`score --think ... --think-ref ...`), a reasoning item lost with thinking off is pardoned when the
-export gets it right with thinking on. `prompts` writes the token ids for another runner.
+It runs 33 fixed prompts in English and Korean with known answers (`tensix_bfp/answers.json`),
+answered greedily. An export loses an item when it gets wrong, or breaks, an answer the bf16 model
+gets right; items where bf16's top-2 logit gap is under 1.0 do not count. With `run --thinking` for
+both models (`score --think ... --think-ref ...`), a reasoning item lost with thinking off counts as
+kept when the export gets it right with thinking on. `prompts` writes the token ids for another
+runner.
 
 ## Reproduce a published export
 
@@ -248,9 +229,6 @@ Take the variant from the export's `quant4.json`. Its `rounding.method` maps to 
 | `bfloat4_b` | follows `--method` when GPTQ is enabled | `--method gptq`, or GPTQ disabled |
 | `bfloat8_b` | follows `--bfp8` | `--bfp8 rtn`, or `--bfp8 gptq` with GPTQ disabled |
 
-Other settings round the head differently and can change its weights; reevaluate accuracy after
-changing them.
-
 ## Tests
 
 ```
@@ -260,4 +238,4 @@ python tests/test_ttnn_pack.py   # the ttnn tests alone
 
 ## License
 
-Apache-2.0 ([LICENSE](LICENSE)).
+Apache-2.0 ([LICENSE](LICENSE)). [ORIGINS.md](ORIGINS.md) lists each file's source.

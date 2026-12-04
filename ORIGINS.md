@@ -16,8 +16,8 @@ safetensors, tokenizers, transformers and ttnn.
 
 ## Files
 
-One row per tracked file, except `LICENSE` (the text of the Apache License, Version 2.0), `NOTICE`, this file and
-`DEVELOPMENT.md`; `tests/test_origins.py` checks that each appears exactly once. "Source" names the file a row follows
+One row per tracked file, except `LICENSE` (the text of the Apache License, Version 2.0), `NOTICE` and this file;
+`tests/test_origins.py` checks that each appears exactly once. "Source" names the file a row follows
 or is adapted from. "Lines compared" counts the lines of 30 or more characters (whitespace-normalized), every line
 counted, duplicates included; "Lines in tt-metal" counts those also found in the tt-metal tree described below.
 
