@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Xylolabs
+[model]
+name = "chronos-3-small"
+family = "chronos3"
+
+[quant]
+damp = 0.1
+variants = ["bfp4", "bfp8"]
+bfp4_recipe = "bfp4-with-bfp8-final-block-and-quantile-head"

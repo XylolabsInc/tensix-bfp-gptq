@@ -69,6 +69,7 @@ For tt-metal older than v0.83, `soc_descriptor.yaml` must sit beside the simulat
 | `gemma4_unified` | Gemma 4 12B | `gemma4-12b` |
 | `ministral3` | Ministral 3 (text model, from a text-only copy) | `ministral3-14b` |
 | `llama` | Llama 3.x | `llama-3.1-8b`, `llama-3.1-8b-cal4x` |
+| `chronos3` | Chronos-3 (time-series forecasting) | `chronos-3-tiny`, `chronos-3-mini`, `chronos-3-small`, `chronos-3-base`, `chronos-3-large` |
 
 ## Usage
 
@@ -138,6 +139,10 @@ Ministral 3's BF16 release is a vision-language checkpoint, so it needs a text-o
 ```
 python -m tensix_bfp.ministral3 Ministral-3-14B-Instruct-2512-BF16 Ministral-3-14B-text
 ```
+
+Chronos-3 takes `--variant bfp4` or `--variant bfp8` and generates its own calibration series for
+BFP4. Pass `--source-revision` with the source checkpoint's Hugging Face commit if the download
+metadata is unavailable.
 
 ### Check an export
 

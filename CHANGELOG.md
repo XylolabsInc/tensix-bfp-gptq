@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+### Added
+- Chronos-3 exports for tiny, mini, small, base and large. BFP4 uses synthetic CC0-1.0 calibration
+  series. The small BFP4 recipe uses BFP8 for the final encoder block's projections and the
+  quantile head.
+
 ### Fixed
 - `answers` refuses a verdict when the main reference run lacks a selected item.
 - An RTN export fails on a missing expected projection, and `--no-tf32` turns TF32 off in a reused interpreter.

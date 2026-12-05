@@ -585,7 +585,10 @@ def _declarations(manifest, weight_map, layers):
             if fmt is None:
                 continue
             try:
-                keys = _projection(layer, name, weight_map)
+                if manifest.get("family") == "chronos3":
+                    keys = [_plain(f"encoder.block.{layer}.{name}", weight_map, "projection")]
+                else:
+                    keys = _projection(layer, name, weight_map)
             except ValueError:
                 if selected and fmt in BLOCK_FORMATS:
                     raise

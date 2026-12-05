@@ -41,6 +41,9 @@ import torch
 
 from . import data as datamod
 from .bfp import EXP_OFFSETS, bfp_search_weight, bfp_weight, parse_fmt, quantize, rel
+from .chronos3 import ATTENTION as CHRONOS3_ATTENTION
+from .chronos3 import MLP as CHRONOS3_MLP
+from .chronos3 import export_chronos3
 from .gptq import Hessian, gptq_prep, round_proj
 
 DEFAULTS = {
@@ -313,6 +316,19 @@ DENSE_MLP = {
 LLAMA_GROUPS = ("attn_qkv", "attn_o", "mlp_gate_up", "mlp_down", "lm_head")
 
 FAMILIES = {
+    "chronos3": Family(
+        "chronos3",
+        "encoder.block.",
+        0.0,
+        {
+            **dict.fromkeys(CHRONOS3_ATTENTION, Proj("attention", "")),
+            **{
+                name: Proj("mlp", site)
+                for name, site in zip(CHRONOS3_MLP, ("wi", "wo"), strict=True)
+            },
+        },
+        groups=("attention", "mlp"),
+    ),
     # Qwen3.5 / Qwen3.8 dense: Gated DeltaNet and gated attention layers, (1 + w) RMSNorms
     "qwen3_5": Family(
         "qwen3_5",
@@ -985,10 +1001,20 @@ def export(
     bfp8="rtn",
     manifest_format=2,
     tf32=True,
+    source_revision=None,
 ):
     """Write the export of variant `spec` of the checkpoint in model_dir to out_dir."""
     assert method in ("exp", "gptq"), f"method {method!r}: exp or gptq"
     assert bfp8 in ("rtn", "exp", "gptq"), f"bfp8 {bfp8!r}: rtn, exp or gptq"
+    if cfg["model"]["family"] == "chronos3":
+        if method != "exp" or bfp8 != "rtn" or manifest_format != 2 or data_dir is not None:
+            raise ValueError(
+                "Chronos-3 uses fixed rounding, a forecast manifest and synthetic calibration"
+            )
+        set_tf32(device, False)
+        return export_chronos3(
+            cfg, Checkpoint(model_dir, "encoder.block."), out_dir, spec, device, source_revision
+        )
     torch.set_grad_enabled(False)
     set_tf32(device, tf32)
     torch.set_default_device(device)
@@ -1063,6 +1089,9 @@ def main(argv=None):
     ap.add_argument("--device", default="cuda:0" if torch.cuda.is_available() else "cpu")
     ap.add_argument("--data", help="the directory of the calibration texts (tensix_bfp.data)")
     ap.add_argument(
+        "--source-revision", help="Chronos-3's Hugging Face commit if not recorded by the download"
+    )
+    ap.add_argument(
         "--method",
         default="exp",
         choices=["exp", "gptq"],
@@ -1109,6 +1138,7 @@ def main(argv=None):
         a.bfp8,
         a.manifest_format,
         not a.no_tf32,
+        a.source_revision,
     )
     return 0
 

@@ -15,6 +15,7 @@ import pytest
 import torch
 
 from tensix_bfp import answers
+from tensix_bfp import chronos3 as C
 from tensix_bfp import export as E
 from tensix_bfp.bfp import on_grid
 
@@ -187,6 +188,142 @@ def test_deterministic(setup, tmp_path):
     assert digest(a) == digest(b)
     man = json.loads((a / "quant4.json").read_text())
     assert "lm_head_tensor" not in man
+
+
+def test_chronos3_fixture():
+    groups = C.calibration_rows()
+    assert len(groups) == 16
+    assert sum(map(len, groups.values())) == 1024
+    assert hashlib.sha256(C.holdout_csv()).hexdigest() == C.HOLDOUT_SHA256
+    scales = C.quantile_scales()
+    assert len(scales) == 103 and scales[51] == 0 and scales == scales[::-1]
+
+
+@pytest.mark.parametrize("size,variant", [("tiny", "bfp4"), ("tiny", "bfp8"), ("small", "bfp4")])
+def test_chronos3_export(tmp_path, monkeypatch, size, variant):
+    from safetensors.torch import load_file, save_file
+
+    mixed = size == "small"
+    dims = {"num_layers": 2 if mixed else 1, "d_model": 32, "d_ff": 64, "num_heads": 1}
+    monkeypatch.setitem(C.SIZES, size, tuple(dims.values()))
+    rows = [list(C.values(i, 255)) for i in range(4)]
+    visible = int(C.patch_inputs(torch.tensor(rows), 17)[3].sum())
+    monkeypatch.setitem(C.CALIBRATION, "visible_rows", visible)
+    monkeypatch.setattr(C, "calibration_rows", lambda: {(255, 17): rows})
+    base = tmp_path / "base"
+    base.mkdir()
+    config = {
+        **dims,
+        "model_type": "chronos3",
+        "dtype": "float16",
+        "layer_norm_epsilon": 1e-6,
+        "chronos_config": {"quantiles": list(C.QUANTILES)},
+    }
+    (base / "config.json").write_text(json.dumps(config))
+    gen = torch.Generator().manual_seed(0)
+    weights = {}
+
+    def random(name, *shape):
+        weights[name] = (torch.randn(shape, generator=gen) * 0.02).half()
+
+    prefix = "encoder.block.0."
+    for projection in C.ATTENTION:
+        shape = (32, 64) if projection.endswith(".o") else (64, 32)
+        random(prefix + projection + ".weight", *shape)
+    random(prefix + "layer.2.mlp.wi.weight", 64, 32)
+    random(prefix + "layer.2.mlp.wo.weight", 32, 64)
+    for i in range(3):
+        random(prefix + f"layer.{i}.layer_norm.weight", 32)
+    time = prefix + "layer.0.self_attention."
+    for name in ("q_norm.weight", "k_norm.weight"):
+        random(time + name, 64)
+    random(time + "logn_gain", 1)
+    if mixed:
+        weights.update(
+            {
+                name.replace(prefix, "encoder.block.1.", 1): tensor.clone()
+                for name, tensor in weights.items()
+            }
+        )
+    for name, inputs, outputs in (
+        ("input_patch_embedding", 48, 32),
+        ("frame.mlp", 11, 32),
+        ("output_patch_embedding", 32, 1648),
+    ):
+        for layer, source, target in (
+            ("hidden_layer", inputs, 64),
+            ("output_layer", 64, outputs),
+            ("residual_layer", inputs, outputs),
+        ):
+            random(f"{name}.{layer}.weight", target, source)
+            random(f"{name}.{layer}.bias", target)
+    random("shared.weight", 2, 32)
+    random("text.sentinel.weight", 1, 32)
+    random("text.tags.weight", 11, 1024)
+    random("encoder.final_layer_norm.weight", 32)
+    save_file(weights, base / "model.safetensors")
+    out = tmp_path / variant
+    revision = "1" * 40
+    assert (
+        E.main(
+            [
+                "--config",
+                str(ROOT / f"configs/chronos-3-{size}.toml"),
+                "--model",
+                str(base),
+                "--out",
+                str(out),
+                "--variant",
+                variant,
+                "--device",
+                "cpu",
+                "--source-revision",
+                revision,
+            ]
+        )
+        == 0
+    )
+
+    manifest = json.loads((out / "quant4.json").read_text())
+    assert manifest["family"] == "chronos3" and manifest["source_revision"] == revision
+    assert manifest["calibration"]["applied"] == (variant == "bfp4")
+    assert ("recipe" in manifest) == mixed
+    if mixed:
+        assert manifest["recipe"] == C.SMALL_BFP4_RECIPE
+        assert manifest["global_linears"] == {
+            name: {"format": "bfp8", "online": False} for name in C.QUANTILE_HEAD
+        }
+        assert all(r["format"] == "bfp8" for r in manifest["layers"]["1"].values())
+        assert all(manifest["layers"]["0"][p]["format"] == "bfp4" for p in C.MLP)
+    index = json.loads((out / "model.safetensors.index.json").read_text())
+    assert index["metadata"]["quant4"] == variant
+    assert index["weight_map"].keys() == weights.keys()
+    for shard in set(index["weight_map"].values()):
+        for name, tensor in load_file(out / shard).items():
+            assert tensor.dtype == torch.bfloat16 and tensor.shape == weights[name].shape
+            if name.startswith("encoder.block."):
+                _, _, layer, relative = name.split(".", 3)
+                record = manifest["layers"][layer].get(relative.removesuffix(".weight"))
+                assert shard == f"layers-{int(layer):02d}.safetensors"
+                if record is not None:
+                    assert on_grid(tensor, record["format"])
+                else:
+                    assert torch.equal(tensor, weights[name].bfloat16())
+            elif mixed and name in {p + ".weight" for p in C.QUANTILE_HEAD}:
+                assert on_grid(tensor, "bfp8") and not torch.equal(tensor, weights[name].bfloat16())
+            else:
+                assert torch.equal(tensor, weights[name].bfloat16())
+    assert index["weight_map"]["output_patch_embedding.hidden_layer.weight"] == "head.safetensors"
+    assert index["weight_map"]["text.tags.weight"] == "rest.safetensors"
+    assert json.loads((out / "config.json").read_text()) == {**config, "dtype": "bfloat16"}
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "tools/verify_grid.py"), str(out)],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    checked = 23 if mixed else 10
+    assert result.stdout.strip() == f"{checked} matrices checked, 0 off the grid"
 
 
 def test_refuses_nonempty_out(setup, tmp_path):

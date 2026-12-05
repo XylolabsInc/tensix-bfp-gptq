@@ -25,18 +25,17 @@ USE_GRAPH = os.environ.get("TENSIX_BFP_GRAPH", "1") != "0"
 
 
 class Hessian:
-    """H = sum of x^T x over the rows a projection reads, accumulated in float64 from float32
-    products of 2048-row chunks; get() returns the mean in float32."""
+    """Sum the float32 Gram matrices of 2048-row chunks. Return their row mean in float32."""
 
-    def __init__(self, k):
-        self.h = torch.zeros(k, k, dtype=torch.float64)
+    def __init__(self, k, dtype=torch.float64):
+        self.h = torch.zeros(k, k, dtype=dtype)
         self.n = 0
 
     def add(self, x):
         x = x.reshape(-1, x.shape[-1]).float()
         for a in range(0, len(x), 2048):
             xc = x[a : a + 2048]
-            self.h += (xc.T @ xc).double()
+            self.h += (xc.T @ xc).to(self.h.dtype)
         self.n += len(x)
 
     def get(self):
