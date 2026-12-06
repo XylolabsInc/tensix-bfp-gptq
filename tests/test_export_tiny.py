@@ -435,3 +435,86 @@ def test_tied_gptq_head_matches_embedding(setup, tmp_path):
     model = Qwen3ForCausalLM.from_pretrained(out)
     assert torch.equal(model.model.embed_tokens.weight, model.lm_head.weight)
     assert on_grid(model.lm_head.weight.float(), "bfp4")
+
+
+@pytest.mark.parametrize(
+    "variant", ["all=bfp8,lm_head=bf16", "all=bfp8,enc_fc1=bfp4,enc_fc2=bfp4,lm_head=bf16,gptq"]
+)
+def test_whisper_export(tmp_path, variant):
+    """The two towers stay distinct, the biases survive, and HF restores the single tied table."""
+    import wave
+
+    import transformers as tf
+    from safetensors.torch import load_file
+
+    from tensix_bfp.packed import declared_tensors
+    from tensix_bfp.whisper import TOKEN_TABLE, calibration_audio
+
+    base, dest = tmp_path / "base", tmp_path / "out"
+    config = tf.WhisperConfig(
+        d_model=32,
+        encoder_layers=2,
+        decoder_layers=1,
+        encoder_attention_heads=2,
+        decoder_attention_heads=2,
+        encoder_ffn_dim=64,
+        decoder_ffn_dim=64,
+        vocab_size=64,
+        num_mel_bins=8,
+        max_source_positions=50,
+        max_target_positions=32,
+        pad_token_id=0,
+        decoder_start_token_id=1,
+        eos_token_id=2,
+        bos_token_id=1,
+    )
+    original = tf.WhisperForConditionalGeneration(config).half()
+    with torch.no_grad():
+        for name, param in original.named_parameters():
+            if name.endswith(".bias"):
+                param.uniform_(-0.25, 0.25)
+    original.save_pretrained(base)
+    tf.WhisperFeatureExtractor(feature_size=8, chunk_length=1).save_pretrained(base)
+    audio = tmp_path / "clip.wav"
+    with wave.open(str(audio), "wb") as wav:
+        wav.setparams((1, 2, 16000, 0, "NONE", ""))
+        wav.writeframes(bytes(range(256)) * 8)
+    calib = {
+        "audio": [audio.name],
+        "sha256": {audio.name: "bad"},
+        "sample_rate": 16000,
+        "window_seconds": 1,
+    }
+    with pytest.raises(ValueError, match="SHA-256"):
+        list(calibration_audio(calib, tmp_path))
+    calib["sha256"][audio.name] = hashlib.sha256(audio.read_bytes()).hexdigest()
+    cfg = {
+        "model": {
+            "name": "tiny",
+            "family": "whisper",
+            "source": "tiny",
+            "revision": "local",
+            "license": "test",
+        },
+        "calib": calib,
+        "quant": {"damp": 0.1},
+    }
+    E.export(cfg, base, dest, variant, "cpu", tmp_path)
+    manifest = json.loads((dest / "quant4.json").read_text())
+    index = json.loads((dest / "model.safetensors.index.json").read_text())
+    wm = index["weight_map"]
+    assert index["metadata"]["quant4"] == manifest["variant"]
+    assert TOKEN_TABLE in wm and "proj_out.weight" not in wm
+    assert manifest["calibration"]["sha256"] == calib["sha256"]
+    assert manifest["lm_head_tensor"] == TOKEN_TABLE and manifest["rounding"]["bfp8"] == "rtn"
+    declared = dict(declared_tensors(manifest, wm))
+    assert len(declared) == 22
+    assert len(manifest["layers"]["0"]) == 4 and len(manifest["extra"]) == 18
+    for name, fmt in declared.items():
+        expected = "bfp4" if "gptq" in variant and ".encoder." in name and ".fc" in name else "bfp8"
+        assert fmt == expected and on_grid(load_file(dest / wm[name])[name], fmt)
+    restored = tf.WhisperForConditionalGeneration.from_pretrained(dest, dtype=torch.bfloat16)
+    assert restored.proj_out.weight is restored.model.decoder.embed_tokens.weight
+    for name, value in original.named_parameters():
+        if name not in declared:
+            assert torch.equal(restored.get_parameter(name), value.bfloat16()), name

@@ -5,6 +5,8 @@
 - Chronos-3 exports for tiny, mini, small, base and large. BFP4 uses synthetic CC0-1.0 calibration
   series. The small BFP4 recipe uses BFP8 for the final encoder block's projections and the
   quantile head.
+- Whisper large-v3 and large-v3-turbo exports. BFP4 rounds the encoder MLPs to BFP4 with GPTQ on
+  hash-pinned FLEURS dev clips (CC BY 4.0) and the other matrices to BFP8; the LM head stays bf16.
 
 ### Fixed
 - `answers` refuses a verdict when the main reference run lacks a selected item.

@@ -315,6 +315,23 @@ DENSE_MLP = {
 }
 LLAMA_GROUPS = ("attn_qkv", "attn_o", "mlp_gate_up", "mlp_down", "lm_head")
 
+WHISPER_LINEARS = {
+    f"{stack}.{site}.{proj}_proj": Proj("attn_o" if proj == "out" else "attn_qkv", "")
+    for stack, site in (
+        ("encoder", "self_attn"),
+        ("decoder", "self_attn"),
+        ("decoder", "encoder_attn"),
+    )
+    for proj in ("q", "k", "v", "out")
+}
+WHISPER_LINEARS.update(
+    {
+        f"{stack}.{fc}": Proj(f"{stack[:3]}_{fc}", fc)
+        for stack in ("encoder", "decoder")
+        for fc in ("fc1", "fc2")
+    }
+)
+
 FAMILIES = {
     "chronos3": Family(
         "chronos3",
@@ -328,6 +345,13 @@ FAMILIES = {
             },
         },
         groups=("attention", "mlp"),
+    ),
+    "whisper": Family(
+        "whisper",
+        "model.decoder.",
+        0.0,
+        WHISPER_LINEARS,
+        ("attn_qkv", "attn_o", "enc_fc1", "enc_fc2", "dec_fc1", "dec_fc2", "lm_head"),
     ),
     # Qwen3.5 / Qwen3.8 dense: Gated DeltaNet and gated attention layers, (1 + w) RMSNorms
     "qwen3_5": Family(
@@ -474,10 +498,12 @@ def layer_set(text):
 
 def groups_of(k, fam):
     if k == "all":
+        if fam.name == "whisper":
+            return [g for g in fam.groups if g != "lm_head"]
         return [g for g in fam.groups if g != "router"]
     if k in SHORTHANDS:
         return [g for g in SHORTHANDS[k] if g in fam.groups]
-    if k in fam.groups or k in ("ab", "router"):
+    if k in fam.groups or (fam.name != "whisper" and k in ("ab", "router")):
         return [k]
     return None
 
@@ -490,7 +516,9 @@ def check_fmt(item, fmt):
 def parse(spec, fam, damp):
     """A Variant from its spec (see the module's help)."""
     v = Variant(fam, damp=damp)
-    v.fmt = {**dict.fromkeys(fam.groups, "bf16"), "ab": "bfp8", "router": "bf16"}
+    v.fmt = dict.fromkeys(fam.groups, "bf16")
+    if fam.name != "whisper":
+        v.fmt.update(ab="bfp8", router="bf16")
     for item in [x for x in spec.split(",") if x]:
         k, _, val = item.partition("=")
         g, at, where = k.partition("@")
@@ -1015,6 +1043,13 @@ def export(
         return export_chronos3(
             cfg, Checkpoint(model_dir, "encoder.block."), out_dir, spec, device, source_revision
         )
+    if cfg["model"]["family"] == "whisper":
+        from .whisper import export_whisper
+
+        variant = parse(spec, FAMILIES["whisper"], cfg["quant"]["damp"])
+        return export_whisper(
+            cfg, model_dir, out_dir, variant, device, data_dir, method, bfp8, manifest_format
+        )
     torch.set_grad_enabled(False)
     set_tf32(device, tf32)
     torch.set_default_device(device)
@@ -1087,7 +1122,7 @@ def main(argv=None):
         "--variant", help="the variant spec (default: the config's only [quant] variant)"
     )
     ap.add_argument("--device", default="cuda:0" if torch.cuda.is_available() else "cpu")
-    ap.add_argument("--data", help="the directory of the calibration texts (tensix_bfp.data)")
+    ap.add_argument("--data", help="directory of calibration texts or Whisper's pinned WAVs")
     ap.add_argument(
         "--source-revision", help="Chronos-3's Hugging Face commit if not recorded by the download"
     )

@@ -25,9 +25,9 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 |---|---|---|---|---|---|
 | `.gitignore` | ours |  | 0 | 0 | ignore patterns |
 | `AGENTS.md` | ours |  | 40 | 0 | instructions for coding agents |
-| `CHANGELOG.md` | ours |  | 68 | 0 | documentation |
+| `CHANGELOG.md` | ours |  | 70 | 0 | documentation |
 | `CLAUDE.md` | ours |  | 0 | 0 | symbolic link to AGENTS.md |
-| `README.md` | ours |  | 133 | 0 | documentation |
+| `README.md` | ours |  | 138 | 0 | documentation |
 | `assets/xylolabs-lockup-dark.svg` | ours |  | 1 | 0 | Xylolabs' logo, hand-written SVG; no generator script |
 | `assets/xylolabs-lockup.svg` | ours |  | 1 | 0 | Xylolabs' logo, hand-written SVG; no generator script |
 | `configs/arete-27b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
@@ -54,6 +54,8 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `configs/qwen35-4b.toml` | ours |  | 3 | 0 | the export configuration of a published checkpoint |
 | `configs/qwen35-9b.toml` | ours |  | 3 | 0 | the export configuration of a published checkpoint |
 | `configs/qwen38-27b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
+| `configs/whisper-large-v3-turbo.toml` | ours |  | 61 | 1 | Whisper large-v3-turbo export configuration and pinned calibration clips |
+| `configs/whisper-large-v3.toml` | ours |  | 60 | 1 | Whisper large-v3 export configuration and pinned calibration clips |
 | `pyproject.toml` | ours |  | 25 | 0 | package metadata |
 | `tensix_bfp/__init__.py` | ours |  | 5 | 1 | package marker |
 | `tensix_bfp/answers.json` | ours |  | 47 | 0 | the answer-check items, written for this repository |
@@ -61,17 +63,18 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tensix_bfp/bfp.py` | ours |  | 69 | 1 | TT-NN's bfloat8_b and bfloat4_b rounding in torch, written from TT-NN's documented format and compared with stock ttnn's own packing (`tests/test_ttnn_pack.py`) |
 | `tensix_bfp/chronos3.py` | ours |  | 252 | 7 | Chronos-3 checkpoint export, calibration forward pass and synthetic CC0-1.0 series |
 | `tensix_bfp/data.py` | ours |  | 86 | 4 | downloads the calibration and evaluation texts at run time; no text is shipped |
-| `tensix_bfp/export.py` | ours |  | 519 | 13 | the exporter, using transformers' public API for LLMs and dispatching Chronos-3 to its exporter |
+| `tensix_bfp/export.py` | ours |  | 530 | 13 | the exporter, using transformers' public API for LLMs and dispatching Chronos-3 to its exporter |
 | `tensix_bfp/gptq.py` | ours |  | 93 | 1 | GPTQ (Frantar et al., 2022, arXiv:2210.17323), implemented from the paper |
 | `tensix_bfp/kl.py` | ours |  | 58 | 2 | mean KL, top-1 and top-5 against the bf16 model; its sequences are cut as llama.cpp's perplexity tool cuts them (the behavior, not its code) |
 | `tensix_bfp/ministral3.py` | ours |  | 39 | 3 | Ministral 3's release to a text-only checkpoint |
 | `tensix_bfp/packed.py` | ours |  | 390 | 7 | packed checkpoints in TT-NN's tile byte layout, written to a written spec of our own design, compared with tt-metal v0.81.1's public packer source and stock ttnn (`tests/test_ttnn_pack.py`); holds the one list of declared tensors (`declared_tensors`) that both check tools use, so it still runs alone |
+| `tensix_bfp/whisper.py` | ours |  | 106 | 3 | Whisper checkpoint export and audio calibration |
 | `tests/test_bfp.py` | ours |  | 119 | 4 | adds directed edge vectors frozen from TT-NN 0.81.1 (ties, clamp, subnormal flush, zeros, signs), compared by bit pattern so that a zero's sign counts |
 | `tests/test_cache_paths.py` | ours |  | 40 | 7 | cache confinement, directory creation, and a new cache file for a changed weight, with a stand-in for ttnn |
 | `tests/test_check_tools.py` | ours |  | 206 | 15 | adds the row-order, global-linear and extra-matrix tests |
 | `tests/test_data.py` | ours |  | 20 | 1 |  |
 | `tests/test_declared_sections.py` | ours |  | 164 | 4 | every declared section is packed and run through `packed.verify` and `tools/verify_grid.py`, conflicting formats and qkv_row_order exports are refused |
-| `tests/test_export_tiny.py` | ours |  | 191 | 10 |  |
+| `tests/test_export_tiny.py` | ours |  | 225 | 11 |  |
 | `tests/test_gptq.py` | ours |  | 39 | 4 |  |
 | `tests/test_head_rounding.py` | ours |  | 114 | 7 | the LM head goes through the routine its format and the options name, on its grid, and unchanged for --method gptq --bfp8 rtn |
 | `tests/test_origins.py` | ours |  | 20 | 4 | every tracked file is listed in ORIGINS.md exactly once |
@@ -132,8 +135,11 @@ The Chronos-3 recount in 6 updates the rows it names.
 6. **Chronos-3 exports, 2026-12-05.** The five Chronos-3 configs, `tensix_bfp/chronos3.py`,
    `tensix_bfp/export.py`, `tensix_bfp/gptq.py`, `tensix_bfp/packed.py`, `tests/test_export_tiny.py`,
    `README.md` and `CHANGELOG.md` were counted with the line comparison in 1 and the tt-metal v0.81.1 line index.
+7. **Whisper exports, 2026-12-06.** The two Whisper configs, `tensix_bfp/whisper.py`, `tensix_bfp/export.py`,
+   `tests/test_export_tiny.py`, `README.md` and `CHANGELOG.md` were counted the same way.
 
 ## Third-party model code and configs
 
 None. The LLM families use transformers' public API at run time. Chronos-3 uses a PyTorch forward pass
 for calibration. The configs are written for this repository.
+No audio is shipped: the Whisper configs name FLEURS dev clips (CC BY 4.0) by path and SHA-256.

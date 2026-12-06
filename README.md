@@ -70,6 +70,7 @@ For tt-metal older than v0.83, `soc_descriptor.yaml` must sit beside the simulat
 | `ministral3` | Ministral 3 (text model, from a text-only copy) | `ministral3-14b` |
 | `llama` | Llama 3.x | `llama-3.1-8b`, `llama-3.1-8b-cal4x` |
 | `chronos3` | Chronos-3 (time-series forecasting) | `chronos-3-tiny`, `chronos-3-mini`, `chronos-3-small`, `chronos-3-base`, `chronos-3-large` |
+| `whisper` | Whisper (speech recognition) | `whisper-large-v3`, `whisper-large-v3-turbo` |
 
 ## Usage
 
@@ -143,6 +144,11 @@ python -m tensix_bfp.ministral3 Ministral-3-14B-Instruct-2512-BF16 Ministral-3-1
 Chronos-3 takes `--variant bfp4` or `--variant bfp8` and generates its own calibration series for
 BFP4. Pass `--source-revision` with the source checkpoint's Hugging Face commit if the download
 metadata is unavailable.
+
+Whisper calibrates on FLEURS dev clips (CC BY 4.0) from tt-metal v0.81.1's Whisper demo: pass that
+demo's `dataset` folder as `--data`; the configs pin each clip's SHA-256. BFP4 is
+`--variant all=bfp8,enc_fc1=bfp4,enc_fc2=bfp4,lm_head=bf16,gptq --method exp --bfp8 rtn`; BFP8 is
+`--variant all=bfp8,lm_head=bf16`.
 
 ### Check an export
 

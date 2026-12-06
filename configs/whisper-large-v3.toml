@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Xylolabs
+[model]
+name = "whisper-large-v3"
+family = "whisper"
+source = "openai/whisper-large-v3"
+revision = "06f233fe06e710322aca913c1bc4249a0d71fce1"
+license = "apache-2.0"
+
+# FLEURS dev (CC BY 4.0), distributed with tt-metal's Whisper demo at d80d9482.
+# Paths are relative to models/demos/audio/whisper/demo/dataset in that checkout.
+[calib]
+sample_rate = 16000
+window_seconds = 30
+audio = [
+  "conditional_generation/1298409023920250606.wav",
+  "conditional_generation/17566024285835266239.wav",
+  "conditional_generation/17646385371758249908.wav",
+  "conditional_generation/17659141715436566244.wav",
+  "conditional_generation/17928171511082320095.wav",
+  "conditional_generation/17938133003986293739.wav",
+  "conditional_generation/2842775607363710885.wav",
+  "conditional_generation/6757317816154782558.wav",
+  "conditional_generation/6969469525741631060.wav",
+  "audio_classification/10116516891483200485.wav",
+  "audio_classification/140291826269534354.wav",
+  "audio_classification/1689242038473278354.wav",
+  "audio_classification/17340315164505628698.wav",
+  "audio_classification/2086639904747050008.wav",
+  "audio_classification/622196158886216764.wav",
+  "audio_classification/7043619860143829064.wav",
+  "audio_classification/9522084197299278725.wav",
+]
+
+[calib.sha256]
+"conditional_generation/1298409023920250606.wav" = """
+29535b5102fc2c5c78bc0d7d729d8298ad2df4dbff984d6765277d7e3d87022d"""
+"conditional_generation/17566024285835266239.wav" = """
+683d93978b844affed9ee65c2b05a5f27ccd72b4789ca159e74de465249c8dae"""
+"conditional_generation/17646385371758249908.wav" = """
+05eb28285b704dd06eb74d76f7486b221662cb5b86b76e8ed0d9aa7b10b62853"""
+"conditional_generation/17659141715436566244.wav" = """
+30aa35f2bc68d551f136863d55052c12f3d44828504aca05a5bda99785e30f6b"""
+"conditional_generation/17928171511082320095.wav" = """
+52634affacaf32fe94546834f491d7df014db4bb318ad77296544521b6184e95"""
+"conditional_generation/17938133003986293739.wav" = """
+e4c098e6837e48a980a92a9c48b514a24ba6ddefd3ac424add25c29be41e3212"""
+"conditional_generation/2842775607363710885.wav" = """
+237908c894a45fde544faa357f8a583062fee38bc2ab36839d433bdf754de427"""
+"conditional_generation/6757317816154782558.wav" = """
+62632a82825db47b2e3dd025da3fe9ace30d7ea8d5b4791a8becca038b488498"""
+"conditional_generation/6969469525741631060.wav" = """
+1a2ef0eceee4dd37bcf8e2c5e9c66167ff3b4d1d1ae6639cdc034201e8947ad8"""
+"audio_classification/10116516891483200485.wav" = """
+71300bfa0ef044cc92f367d91b385799bd20910de0b8ad2067b72c355a82e45c"""
+"audio_classification/140291826269534354.wav" = """
+71342cb5a313773b67e196d0e290c4bb2c2152285494998e9af51ea06802a64d"""
+"audio_classification/1689242038473278354.wav" = """
+ffb2fdc2a9a3d59e5ef09b84ec68fd1fac37572bca3d8c81d979244221309cf2"""
+"audio_classification/17340315164505628698.wav" = """
+fae8779af4571e6403cbdda935f0d0e173508dfe6394b442d73467467d35b6ce"""
+"audio_classification/2086639904747050008.wav" = """
+176fb110027153246695cca627b676e423c30c34b49d80701abaafeecc920e8d"""
+"audio_classification/622196158886216764.wav" = """
+7940be850e325ae471628a13de0861ce5d9337a5ea952577df98e77abe890afc"""
+"audio_classification/7043619860143829064.wav" = """
+cda39c4e2e861ec6ad646db784231adafde4c8d6f5ee647711cec4bbda98bdbe"""
+"audio_classification/9522084197299278725.wav" = """
+49a416aca1847905709dceeaff0f107a6da527ada1bc1aebf3a12b938bf71a20"""
+
+[eval]
+audio = ["conditional_generation/11150113890463037787.wav"]
+
+[eval.sha256]
+"conditional_generation/11150113890463037787.wav" = """
+fa6bd05511fb87f55287f7a0581681f2def3c11fffdf2f75bb4f4abac0824519"""
+
+[quant]
+damp = 0.1
+variants = ["all=bfp8,enc_fc1=bfp4,enc_fc2=bfp4,lm_head=bf16,gptq", "all=bfp8,lm_head=bf16"]
