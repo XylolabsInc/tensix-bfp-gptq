@@ -14,13 +14,145 @@ from pathlib import Path
 import pytest
 import torch
 
-from tensix_bfp import answers
+from tensix_bfp import answers, packed, rldx
 from tensix_bfp import chronos3 as C
 from tensix_bfp import export as E
 from tensix_bfp.bfp import on_grid
 
 ROOT = Path(__file__).resolve().parents[1]
 WORDS = [f"w{i}" for i in range(200)]
+
+
+def test_export_keeps_family_specific_positional_arguments(monkeypatch):
+    calls = []
+    monkeypatch.setattr(rldx, "export_policy", lambda *args: calls.append(args))
+    monkeypatch.setattr(E, "Checkpoint", lambda *args: "checkpoint")
+    monkeypatch.setattr(E, "export_chronos3", lambda *args: calls.append(args))
+    policy = {"model": {"family": "rldx"}, "quant": {"gptq_decoder": {"damp": 0.01}}}
+    E.export(policy, "model", "out", "bfp4", "cpu", None, "exp", "rtn", 2, True, "proc", "tiles")
+    assert calls[0][5:8] == ("proc", (), "tiles")
+    chronos = {"model": {"family": "chronos3"}}
+    E.export(chronos, "model", "out", "bfp8", "cpu", None, "exp", "rtn", 2, True, "revision")
+    assert calls[1][-1] == "revision"
+
+
+@pytest.mark.parametrize("variant", ["bfp8", "bfp4"])
+def test_rldx_policy_tiles(tmp_path, variant):
+    """Check source orientation, partial tiles and the manifest through the public export CLI."""
+    from safetensors.torch import save_file
+
+    src = tmp_path / "gr1"
+    src.mkdir()
+    (src / "config.json").write_text(json.dumps({"model_type": "RLDX-1", "select_layer": 1}))
+    (src / "processor").mkdir()
+    for path in ("LICENSE.md", "NOTICE", "embodiment_id", "processor_config", "statistics"):
+        p = src / path if "." in path or path == "NOTICE" else src / "processor" / (path + ".json")
+        p.write_text("{}")
+    rng = torch.Generator().manual_seed(123)
+
+    def rand(*shape):
+        return torch.randn(shape, generator=rng, dtype=torch.bfloat16)
+
+    layer = rldx.LANGUAGE + "layers.0.layer."
+    conv = rldx.VISUAL + "patch_embed.proj.weight"
+    emb = "action_model.state_encoder.layer1.W"
+    merger = rldx.VISUAL + "deepstack_merger_list.2.linear_fc1.weight"
+    tensors = {k: rand(32, 64) for k in rldx.TABLES}
+    tensors.update({layer + p + ".weight": rand(32, 64) for p in E.FAMILIES["qwen3"].linears})
+    tensors.update(
+        {
+            conv: rand(36, 3, 2, 2, 2),
+            emb: rand(2, 20, 40),
+            merger: rand(32, 64),
+            rldx.LM_HEAD: rand(32, 64),
+        }
+    )
+    save_file(tensors, src / "model.safetensors")
+    out = tmp_path / variant
+    config = ROOT / "configs/rldx-1.1-ft-gr1.toml"
+    args = ["--config", str(config), "--model", str(src)]
+    expected_decoder = {}
+    if variant == "bfp4":
+        with pytest.raises(ValueError, match="requires --calibrated-decoder"):
+            E.main([*args, "--out", str(out), "--variant", variant, "--device", "cpu"])
+        cache = tmp_path / "calibrated"
+        cache.mkdir()
+        cached_tiles, recs = {}, {}
+        for k in tensors:
+            if k.startswith(layer):
+                expected_decoder[k] = torch.ones_like(tensors[k])
+                cached_tiles[k], recs[k] = packed.pack_tensor(expected_decoder[k], "bfp4")
+        save_file(cached_tiles, cache / "model.safetensors")
+        (cache / packed.PACK_JSON).write_text(
+            json.dumps(
+                {
+                    "format": packed.FORMAT,
+                    "format_version": packed.FORMAT_VERSION,
+                    "tile": [32, 32],
+                    "face": [16, 16],
+                    "tensors": recs,
+                }
+            )
+        )
+        rounding = {
+            "method": "gptq",
+            "damp": 0.01,
+            "projection_damp": {},
+            "calibration_revision": "ea7ac0b68f87da62f1e726771bba0fe74300802f",
+            "calibration_cases": [{"episode": 998}],
+        }
+        (cache / "rounding.json").write_text(json.dumps(rounding))
+        args.extend(["--calibrated-decoder", str(cache)])
+        with pytest.raises(ValueError, match="disagree with the configured"):
+            E.main([*args, "--out", str(out), "--variant", variant, "--device", "cpu"])
+        rounding["projection_damp"] = {"mlp.down_proj": 0.001}
+        (cache / "rounding.json").write_text(json.dumps(rounding))
+    if variant == "bfp8":
+        processor = tmp_path / "backbone"
+        processor.mkdir()
+        for name, data in {
+            "config.json": '{"model_type":"qwen3_vl"}',
+            "tokenizer_config.json": "{}",
+            "tokenizer.json": "{}",
+            "preprocessor_config.json": "{}",
+            "chat_template.jinja": "template",
+            "model.safetensors": "unused",
+        }.items():
+            (processor / name).write_text(data)
+        args.extend(["--processor", str(processor)])
+    assert E.main([*args, "--out", str(out), "--variant", variant, "--device", "cpu"]) == 0
+    if variant == "bfp8":
+        assert (out / "backbone_processor/chat_template.jinja").read_text() == "template"
+        assert not (out / "backbone_processor/model.safetensors").exists()
+    decoded = packed.load_bf16(out)
+    records = packed.read_manifest(out)["tensors"]
+    assert decoded.keys() == tensors.keys() - {rldx.LM_HEAD}
+    man = json.loads((out / "quant4.json").read_text())
+    assert man["global_linears"][merger]["format"] == "bfp8"
+    assert man["global_linears"][emb]["format"] == ("bf16" if variant == "bfp8" else "bfp8")
+    raw_parameters = rldx.TABLES | ({emb} if variant == "bfp8" else set())
+    for name in raw_parameters:
+        assert torch.equal(decoded[name], tensors[name])
+        assert name not in records
+    for name, rec in records.items():
+        fmt = variant if name.startswith(layer) else "bfp8"
+        assert rec["format"] == fmt
+        if name in expected_decoder:
+            assert torch.equal(decoded[name], expected_decoder[name])
+            continue
+        source = tensors[name]
+        mat = source.transpose(1, 2) if name == emb else source.flatten(1)
+        padded = torch.nn.functional.pad(mat, (0, -mat.shape[-1] % 32, 0, -mat.shape[-2] % 32))
+        want = (
+            E.quantize(padded, fmt)
+            if padded.ndim == 2
+            else torch.stack([E.quantize(m, fmt) for m in padded])
+        )
+        assert torch.equal(decoded[name], want)
+    check = subprocess.check_output([sys.executable, ROOT / "tools/verify_grid.py", out], text=True)
+    assert f"{9 if variant == 'bfp8' else 10} matrices checked, 0 off the grid" in check
+    with pytest.raises(ValueError, match="vision, motion and MSAT"):
+        E.main([*args, "--out", str(out), "--variant", "vision=bfp4"])
 
 
 def tokenizer_json(path):

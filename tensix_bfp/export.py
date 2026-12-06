@@ -1032,9 +1032,51 @@ def export(
     bfp8="rtn",
     manifest_format=2,
     tf32=True,
+    *family_args,
     source_revision=None,
+    processor=None,
+    calibrated_decoder=None,
 ):
     """Write the export of variant `spec` of the checkpoint in model_dir to out_dir."""
+    if family_args:
+        if cfg["model"]["family"] == "rldx":
+            if len(family_args) > 2 or processor is not None:
+                raise TypeError(
+                    "RLDX accepts positional processor and calibrated decoder arguments"
+                )
+            processor = family_args[0]
+            if len(family_args) == 2:
+                if calibrated_decoder is not None:
+                    raise TypeError("calibrated_decoder was given twice")
+                calibrated_decoder = family_args[1]
+        else:
+            if len(family_args) > 1 or source_revision is not None:
+                raise TypeError("only source_revision can follow tf32 for this model")
+            source_revision = family_args[0]
+    if cfg["model"]["family"] == "rldx":
+        from .rldx import export_policy
+
+        if bfp8 != "rtn" or manifest_format != 2 or method != "exp":
+            raise ValueError("RLDX-1.1 uses its configured policy formats and manifest format 2")
+        recipe = cfg["quant"].get("gptq_decoder") if spec == "bfp4" else None
+        if recipe and calibrated_decoder is None:
+            raise ValueError("this GR-1 bfp4 recipe requires --calibrated-decoder")
+        set_tf32(device, tf32)
+        return export_policy(
+            model_dir,
+            out_dir,
+            spec,
+            device,
+            FAMILIES["qwen3"].linears,
+            processor,
+            cfg["quant"].get("bf16", {}).get(spec, ()),
+            calibrated_decoder,
+            recipe,
+        )
+    if calibrated_decoder is not None:
+        raise ValueError("--calibrated-decoder is only used for RLDX-1.1")
+    if processor is not None:
+        raise ValueError("--processor is only used for RLDX-1.1")
     assert method in ("exp", "gptq"), f"method {method!r}: exp or gptq"
     assert bfp8 in ("rtn", "exp", "gptq"), f"bfp8 {bfp8!r}: rtn, exp or gptq"
     if cfg["model"]["family"] == "chronos3":
@@ -1124,6 +1166,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--config", required=True, help="the model's TOML config")
     ap.add_argument("--model", required=True, help="the original checkpoint's directory")
+    ap.add_argument("--processor", help="local GR-1 backbone config and tokenizer to include")
+    ap.add_argument(
+        "--calibrated-decoder", help="GR-1 decoder tiles calibrated by rldx_calibrate.py"
+    )
     ap.add_argument("--out", required=True, help="the export's directory (new or empty)")
     ap.add_argument(
         "--variant", help="the variant spec (default: the config's only [quant] variant)"
@@ -1180,7 +1226,9 @@ def main(argv=None):
         a.bfp8,
         a.manifest_format,
         not a.no_tf32,
-        a.source_revision,
+        source_revision=a.source_revision,
+        processor=a.processor,
+        calibrated_decoder=a.calibrated_decoder,
     )
     return 0
 

@@ -17,6 +17,8 @@ each fused `self_attn.q_k_v_proj` before it is packed.
 
 Needs ttnn (github.com/tenstorrent/tt-metal), torch and safetensors.
 
+For a packed GR-1 export, decode the padded tile records to their stored bf16 matrices first.
+
 Expert tensors stored 3-D ([experts, out, in]) are packed one expert matrix at a time. With
 --as bfp8 every matrix is packed into bfloat8_b whatever its own format: a bfloat4_b value is also
 on the bfloat8_b grid of the same block, so this must reproduce the stored values too.
@@ -96,6 +98,22 @@ def check_component(d, a):
     weight_map = index_weight_map(d)
     want = set(a.layers.split(",")) if a.layers else None
     weights = list(quantized_weights(manifest, weight_map, want))
+    records = None
+    if manifest.get("model") == "RLDX-1.1-FT-GR1":
+        try:
+            records = packed_checkpoint.read_manifest(d)["tensors"]
+        except (OSError, TypeError, ValueError) as e:
+            raise SystemExit(f"ERROR: {e}") from None
+        declared = dict(quantized_weights(manifest, weight_map))
+        if declared != {name: rec.get("format") for name, rec in records.items()}:
+            raise SystemExit("GR-1 packed tensor formats disagree with quant4.json")
+        variant = manifest.get("variant")
+        for name, fmt in declared.items():
+            if (fmt == "bfp4" or a.as_fmt == "bfp4") and not (
+                variant == "bfp4"
+                and name.startswith("backbone.qwen_model.model.language_model.layers.")
+            ):
+                raise SystemExit(f"ERROR: {name} requires bfp8 or bf16")
     if a.cache_dir:
         os.makedirs(a.cache_dir, exist_ok=True)
     device = ttnn.open_device(device_id=0) if a.device else None
@@ -107,6 +125,8 @@ def check_component(d, a):
             if f not in handles:
                 handles[f] = safe_open(os.path.join(d, f), "pt")
             full = handles[f].get_tensor(name)
+            if records is not None:
+                full = packed_checkpoint.unpack_tensor(full, records[name])
             mats = full if full.dim() == 3 else full.unsqueeze(0)  # experts: [E, out, in]
             use = a.as_fmt or fmt
             for e, m in enumerate(mats):

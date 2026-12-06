@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Xylolabs
+[model]
+name = "RLDX-1.1-FT-GR1"
+family = "rldx"
+
+[quant]
+variants = ["bfp8", "bfp4"]
+
+[quant.gptq_decoder]
+damp = 0.01
+projection_damp = { "mlp.down_proj" = 0.001 }
+calibration_revision = "ea7ac0b68f87da62f1e726771bba0fe74300802f"
+
+[quant.bf16]
+bfp8 = ["action_model.state_encoder.layer1.W"]

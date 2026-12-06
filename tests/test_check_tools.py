@@ -3,9 +3,11 @@
 """The standalone checkers must cover every declared quantized projection."""
 
 import json
+import runpy
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import torch
@@ -36,6 +38,51 @@ def verify(directory, *args):
         capture_output=True,
         text=True,
     )
+
+
+def test_pack_tool_decodes_gr1_tiles_before_ttnn(tmp_path, monkeypatch):
+    from tensix_bfp import packed
+
+    name = "backbone.qwen_model.model.visual.patch_embed.proj.weight"
+    raw, record = packed.pack_tensor(torch.randn(32, 64), "bfp8", at_pack=True)
+    checkpoint(
+        tmp_path,
+        {name: raw},
+        {},
+        extra={"model": "RLDX-1.1-FT-GR1", "global_linears": {name: {"format": "bfp8"}}},
+    )
+    (tmp_path / packed.PACK_JSON).write_text(
+        json.dumps(
+            {
+                "format": packed.FORMAT,
+                "format_version": 1,
+                "tile": [32, 32],
+                "face": [16, 16],
+                "tensors": {name: record},
+            }
+        )
+    )
+    expected = packed.unpack_tensor(raw, record).t().contiguous()
+
+    def as_tensor(value, **kwargs):
+        assert kwargs["dtype"] == "bfp8"
+        assert value.dtype == torch.bfloat16 and torch.equal(value, expected)
+        return value
+
+    ttnn = SimpleNamespace(
+        bfloat4_b="bfp4",
+        bfloat8_b="bfp8",
+        TILE_LAYOUT="tile",
+        as_tensor=as_tensor,
+        to_torch=lambda value: value,
+    )
+    monkeypatch.setitem(sys.modules, "ttnn", ttnn)
+    tool = runpy.run_path(str(ROOT / "tools/pack_tensix.py"))
+    monkeypatch.setattr(sys, "argv", ["pack_tensix.py", str(tmp_path)])
+    assert tool["main"]() == 0
+    monkeypatch.setattr(sys, "argv", [*sys.argv, "--as", "bfp4"])
+    with pytest.raises(SystemExit, match="requires bfp8"):
+        tool["main"]()
 
 
 @pytest.mark.parametrize("fmt,value", [("bfp4", 1.25), ("bfp8", 1.015625)])
