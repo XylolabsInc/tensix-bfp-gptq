@@ -518,3 +518,98 @@ def test_whisper_export(tmp_path, variant):
     for name, value in original.named_parameters():
         if name not in declared:
             assert torch.equal(restored.get_parameter(name), value.bfloat16()), name
+
+
+@pytest.mark.parametrize(
+    "size,voice",
+    [
+        ("0b6", "custom_voice"),
+        ("1b7", "custom_voice"),
+        ("1b7", "voice_design"),
+        ("0b6", "base"),
+        ("1b7", "base"),
+    ],
+)
+@pytest.mark.parametrize("fmt", ["bfp8", "bfp4"])
+def test_speech_components(tmp_path, size, voice, fmt):
+    """Both indices round-trip, even where the predictor and talker have identical suffixes."""
+    from safetensors.torch import save_file
+
+    from tensix_bfp import packed
+    from tensix_bfp import qwen3_tts as speech
+
+    width = 64 if size == "1b7" else 32
+    talker = dict(
+        hidden_size=width,
+        num_hidden_layers=1,
+        num_code_groups=16,
+        code_predictor_config=dict(hidden_size=32, num_hidden_layers=1),
+    )
+    config = dict(
+        model_type="qwen3_tts", talker_config=talker, tts_model_size=size, tts_model_type=voice
+    )
+    codec = dict(model_type="qwen3_tts_tokenizer_12hz", decoder_config=dict(num_hidden_layers=1))
+    original, export = tmp_path / "source", tmp_path / "export"
+    original.mkdir()
+    export.mkdir()
+    torch.manual_seed(7)
+
+    def rand(n=32, m=32):
+        return torch.randn(n, m)
+
+    root = {
+        speech.HEAD: rand(32, width),
+        "talker.model.norm.weight": rand(width, 1).flatten(),
+        "talker.code_predictor.model.norm.weight": rand(32, 1).flatten(),
+    }
+    for k in ("text", "codec"):
+        root[f"talker.model.{k}_embedding.weight"] = rand(32, width)
+    for p in ("talker.text_projection.linear_fc1", "talker.text_projection.linear_fc2"):
+        root[p + ".weight"], root[p + ".bias"] = rand(), rand(1).flatten()
+    for j in range(15):
+        root[f"talker.code_predictor.model.codec_embedding.{j}.weight"] = rand(32, width)
+        root[f"talker.code_predictor.lm_head.{j}.weight"] = rand()
+    if size == "1b7":
+        root["talker.code_predictor.small_to_mtp_projection.weight"] = rand(32, width)
+        root["talker.code_predictor.small_to_mtp_projection.bias"] = rand(1).flatten()
+    if voice == "base":
+        root["speaker_encoder.fc.bias"] = rand(1, width).flatten()
+    sub = {
+        "decoder.pre_transformer.input_proj.weight": rand(),
+        "decoder.pre_transformer.output_proj.weight": rand(),
+        "decoder.pre_transformer.input_proj.bias": rand(1).flatten(),
+        "decoder.pre_transformer.output_proj.bias": rand(1).flatten(),
+        "encoder.buffer": torch.arange(8),
+    }
+    for stack, tensors in ((speech.TALKER, root), (speech.PREDICTOR, root), (speech.DECODER, sub)):
+        for p in speech.PROJECTIONS:
+            tensors[f"{stack}0.{p}.weight"] = rand()
+    grams = {f"0.{p.site}": torch.eye(32) for p in speech.PROJECTIONS.values()}
+    for part, conf, tensors in ((".", config, root), ("speech_tokenizer", codec, sub)):
+        src, dst = original / part, export / part
+        src.mkdir(exist_ok=True)
+        (src / "config.json").write_text(json.dumps(conf))
+        save_file(tensors, src / "model.safetensors")
+        speech.write_component(dst, src, conf, {"variant": fmt}, fmt, "cpu", grams.__getitem__)
+        man = json.loads((dst / "quant4.json").read_bytes())
+        declared = dict(packed.declared_tensors(man, packed.shards(dst)))
+        assert set(packed.shards(dst)) == tensors.keys()
+        assert set(declared.values()) == ({"bfp8", fmt} if part == "." else {"bfp8"})
+        for name, value in tensors.items():
+            saved = E.Checkpoint(dst, "").get(name)
+            if name in declared:
+                assert on_grid(saved, declared[name])
+            else:
+                assert torch.equal(saved, value.bfloat16() if value.is_floating_point() else value)
+    compressed, back = tmp_path / "packed", tmp_path / "back"
+    packed.pack(export, compressed)
+    assert packed.verify(compressed) == ([], 21)
+    packed.unpack(compressed, back)
+    for part in (".", "speech_tokenizer"):
+        src, dst = E.Checkpoint(export / part, ""), E.Checkpoint(back / part, "")
+        assert all(torch.equal(src.get(k), dst.get(k)) for k in src.index)
+    nested = compressed / "speech_tokenizer" / packed.PACK_JSON
+    rec = json.loads(nested.read_bytes())
+    next(iter(rec["tensors"].values()))["bf16_sha256"] = "0" * 64
+    nested.write_text(json.dumps(rec))
+    assert any("bf16_sha256" in msg for msg in packed.verify(compressed)[0])

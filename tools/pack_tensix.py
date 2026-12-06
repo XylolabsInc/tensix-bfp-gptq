@@ -85,7 +85,11 @@ def main():
         help="pack every matrix in this format instead",
     )
     a = ap.parse_args()
-    d = a.model_dir
+    return max(check_component(str(d), a) for d in packed_checkpoint.component_dirs(a.model_dir))
+
+
+def check_component(d, a):
+    """Check the matrices declared by one index and its matching quant4.json."""
     manifest = json.load(open(os.path.join(d, "quant4.json")))
     order = row_order.check_declared(manifest)
     config = row_order.load_config(d, order)

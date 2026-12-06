@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Xylolabs
+[model]
+name = "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
+family = "qwen3_tts"
+revision = "0c0e3051f131929182e2c023b9537f8b1c68adfe"
+
+[calib]
+texts = ["calib_en", "calib2_en"]
+tokens = 8192
+seq = 64
+
+[calib.sha256]
+calib_en = "88fa1a10cacc84b916b9d730259190ade358373a9797cfdb96049e17762529d6"
+calib2_en = "db23f5c21d4e567433b63469178f2a63253c4299bad6acbf39ef19211368df11"
+
+[quant]
+damp = 0.1
+variants = ["bfp4", "bfp8"]

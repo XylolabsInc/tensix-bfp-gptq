@@ -432,7 +432,35 @@ def load_bf16(model_dir, check=True):
     return dict(iter_bf16(model_dir, check))
 
 
+def component_dirs(model_dir):
+    """The root index and, for a speech export, the bundled 12 Hz tokenizer's index."""
+    root = Path(model_dir)
+    yield root
+    manifest = root / "quant4.json"
+    if (
+        manifest.is_file()
+        and json.loads(manifest.read_bytes()).get("layer_prefix") == "talker.model.layers."
+    ):
+        child = root / "speech_tokenizer"
+        if child.is_symlink() or not child.is_dir():
+            raise ValueError(f"{child}: expected a bundled tokenizer directory")
+        yield child
+
+
 def verify(model_dir):
+    """Verify every component of the distribution, including the speech tokenizer's hashes."""
+    problems, checked = [], 0
+    try:
+        for path in component_dirs(model_dir):
+            errors, count = _verify(path)
+            problems.extend(errors)
+            checked += count
+    except (ValueError, OSError) as exc:
+        problems.append(str(exc))
+    return problems, checked
+
+
+def _verify(model_dir):
     """(problems, number of packed tensors checked) of a packed checkpoint: check_tensor for each
     tensor tensix_pack.json lists, listed tensors no shard holds, and U8 tensors it does not list."""
     d = Path(model_dir)
@@ -501,18 +529,27 @@ def _staged_output(out_dir, names):
 def unpack(model_dir, out_dir, check=True):
     """Write the bf16 checkpoint of a packed one to out_dir: the same shards and tensor names with
     the packed tensors decoded, and the other files copied (tensix_pack.json left out)."""
-    d = Path(model_dir)
-    records = read_manifest(d)["tensors"]
-    weight_map = shards(d)
-    _check_shards(d, weight_map, records)
-    with _staged_output(out_dir, sorted(set(weight_map.values()))) as o:
-        for shard in sorted(set(weight_map.values())):
-            with safe_open(str(d / shard), framework="pt") as g:
-                meta = dict(g.metadata() or {})
-            meta.setdefault("format", "pt")
-            save_file(dict(_shard(d, shard, records, check)), str(o / shard), metadata=meta)
-        _copy_files(d, o, {PACK_JSON})
+    plans = []
+    for component in component_dirs(model_dir):
+        records = read_manifest(component)["tensors"]
+        index = shards(component)
+        _check_shards(component, index, records)
+        plans.append((component, index, records))
+    with _staged_output(out_dir, set(plans[0][1].values())) as stage:
+        for component, index, records in plans:
+            destination = stage / component.relative_to(model_dir)
+            destination.mkdir(exist_ok=True)
+            _unpack_component(component, destination, index, records, check)
     return Path(out_dir)
+
+
+def _unpack_component(d, o, weight_map, records, check):
+    for shard in sorted(set(weight_map.values())):
+        with safe_open(str(d / shard), framework="pt") as g:
+            meta = dict(g.metadata() or {})
+        meta.setdefault("format", "pt")
+        save_file(dict(_shard(d, shard, records, check)), str(o / shard), metadata=meta)
+    _copy_files(d, o, {PACK_JSON})
 
 
 # --- declared tensors -----------------------------------------------------------------------------
@@ -575,9 +612,82 @@ def _projection(layer, name, weight_map):
     return keys
 
 
+def _check_speech_groups(manifest, weight_map, prefix):
+    """A speech default covers the unquantized tensors only. Every transformer group is explicit."""
+    modules = {
+        *(f"self_attn.{p}_proj" for p in "qkvo"),
+        *(f"mlp.{p}_proj" for p in ("gate", "up", "down")),
+    }
+
+    def indices(base):
+        return {n[len(base) :].partition(".")[0] for n in weight_map if n.startswith(base)}
+
+    layers = manifest.get("layers", {})
+    talker = prefix == "talker.model.layers."
+    variant = manifest.get("variant")
+    if variant not in BLOCK_FORMATS or manifest.get("default_format") != "bf16":
+        raise ValueError(f"{prefix}: invalid speech variant or default format")
+    if layers.keys() != indices(prefix) or any(
+        layer.keys() != modules for layer in layers.values()
+    ):
+        raise ValueError(f"{prefix}: incomplete speech layer declarations")
+    for group in layers.values():
+        if any(
+            not isinstance(r, dict) or r.get("format") != (variant if talker else "bfp8")
+            for r in group.values()
+        ):
+            raise ValueError(f"{prefix}: missing block format")
+    extras = manifest.get("extra", {})
+    if talker:
+        pred = "talker.code_predictor.model.layers."
+        expected = {f"{pred}{i}.{m}.weight" for i in indices(pred) for m in modules}
+        if (
+            not expected
+            or expected != extras.keys()
+            or any(not isinstance(r, dict) or r.get("format") != "bfp8" for r in extras.values())
+            or manifest.get("lm_head_tensor") != "talker.codec_head.weight"
+            or manifest.get("lm_head") != "bf16"
+        ):
+            raise ValueError("incomplete speech predictor or head declarations")
+        globals_ = {
+            n
+            for n in weight_map
+            if n.endswith(".weight")
+            and n.startswith(
+                (
+                    "talker.text_projection.",
+                    "talker.code_predictor.lm_head.",
+                    "talker.code_predictor.small_to_mtp_projection.",
+                )
+            )
+        }
+    else:
+        globals_ = {
+            n
+            for n in weight_map
+            if re.fullmatch(
+                r"decoder\.(pre_transformer\.(input|output)_proj|upsample\.\d+\.1\.pwconv[12])\.weight",
+                n,
+            )
+        }
+        if extras or "lm_head" in manifest or "lm_head_tensor" in manifest:
+            raise ValueError("unexpected speech tokenizer head or extra projections")
+    linears = manifest.get("global_linears", {})
+    if globals_ != linears.keys() or any(
+        not isinstance(r, dict) or r.get("format") != "bf16" for r in linears.values()
+    ):
+        raise ValueError("incomplete or conflicting speech global linear declarations")
+    for group in (*layers.values(), extras, linears):
+        if any(isinstance(rec, dict) and rec.get("online") for rec in group.values()):
+            raise NotImplementedError("speech online weight rotation")
+
+
 def _declarations(manifest, weight_map, layers):
     """(tensor, format, selected) for each declaration of a format, in manifest order:
     selected is False for a layer outside `layers`, which is resolved only to find conflicts."""
+    prefix = manifest.get("layer_prefix")
+    if prefix in ("talker.model.layers.", "decoder.pre_transformer.layers."):
+        _check_speech_groups(manifest, weight_map, prefix)
     for layer, projections in manifest.get("layers", {}).items():
         selected = layers is None or layer in layers
         for name, record in projections.items():
@@ -587,10 +697,12 @@ def _declarations(manifest, weight_map, layers):
             try:
                 if manifest.get("family") == "chronos3":
                     keys = [_plain(f"encoder.block.{layer}.{name}", weight_map, "projection")]
-                else:
+                elif prefix is None:
                     keys = _projection(layer, name, weight_map)
+                else:
+                    keys = [_plain(f"{prefix}{layer}.{name}", weight_map, "projection")]
             except ValueError:
-                if selected and fmt in BLOCK_FORMATS:
+                if prefix is not None or (selected and fmt in BLOCK_FORMATS):
                     raise
                 continue
             for k in keys:
@@ -599,7 +711,7 @@ def _declarations(manifest, weight_map, layers):
     if fmt is not None:
         name = manifest.get("lm_head_tensor", "lm_head.weight")
         if not isinstance(name, str) or name not in weight_map:
-            if fmt in BLOCK_FORMATS:
+            if prefix is not None or fmt in BLOCK_FORMATS:
                 raise ValueError(f"quantized LM head {name!r} is missing from the weight map")
         else:
             yield name, fmt, True
@@ -610,7 +722,7 @@ def _declarations(manifest, weight_map, layers):
                 try:
                     key = _plain(name, weight_map, label)
                 except ValueError:
-                    if fmt in BLOCK_FORMATS:
+                    if prefix is not None or fmt in BLOCK_FORMATS:
                         raise
                     continue
                 yield key, fmt, True
@@ -647,7 +759,24 @@ def pack(src_dir, out_dir, at_pack=()):
     as stock TT-NN rounds it and packed the same way. A tensor whose packed matrices are not
     multiples of 32 in both axes stays as stored. Shards become model-0000k-of-0000n.safetensors
     (model.safetensors when there is one). Returns (records, names left as stored)."""
-    s = Path(src_dir)
+    components = list(component_dirs(src_dir))
+    if len(components) == 1:
+        return _pack_component(components[0], out_dir, at_pack)
+    with _staged_output(out_dir, ()) as stage:
+        # Stage the root next to the tokenizer so either failure discards the whole distribution.
+        root = stage / "root"
+        records, kept = _pack_component(components[0], root, at_pack)
+        nested, other = _pack_component(components[1], root / "speech_tokenizer", at_pack)
+        for path in root.iterdir():
+            path.rename(stage / path.name)
+        root.rmdir()
+    return (
+        {**records, **{f"speech_tokenizer/{k}": v for k, v in nested.items()}},
+        [*kept, *(f"speech_tokenizer/{k}" for k in other)],
+    )
+
+
+def _pack_component(s, out_dir, at_pack):
     manifest = json.loads((s / "quant4.json").read_text())
     if manifest.get("qkv_row_order") is not None:
         raise ValueError(

@@ -71,6 +71,7 @@ For tt-metal older than v0.83, `soc_descriptor.yaml` must sit beside the simulat
 | `llama` | Llama 3.x | `llama-3.1-8b`, `llama-3.1-8b-cal4x` |
 | `chronos3` | Chronos-3 (time-series forecasting) | `chronos-3-tiny`, `chronos-3-mini`, `chronos-3-small`, `chronos-3-base`, `chronos-3-large` |
 | `whisper` | Whisper (speech recognition) | `whisper-large-v3`, `whisper-large-v3-turbo` |
+| `qwen3_tts` | Qwen3-TTS 12 Hz (speech synthesis) | `qwen3-tts-12hz-0.6b-customvoice`, `qwen3-tts-12hz-1.7b-customvoice`, `qwen3-tts-12hz-1.7b-voicedesign`, `qwen3-tts-12hz-0.6b-base`, `qwen3-tts-12hz-1.7b-base` |
 
 ## Usage
 
@@ -149,6 +150,10 @@ Whisper calibrates on FLEURS dev clips (CC BY 4.0) from tt-metal v0.81.1's Whisp
 demo's `dataset` folder as `--data`; the configs pin each clip's SHA-256. BFP4 is
 `--variant all=bfp8,enc_fc1=bfp4,enc_fc2=bfp4,lm_head=bf16,gptq --method exp --bfp8 rtn`; BFP8 is
 `--variant all=bfp8,lm_head=bf16`.
+
+Qwen3-TTS calibrates on the same English texts as the LLMs, run through the qwen-tts 0.1.1 reference in
+its own environment (`TENSIX_SPEECH_ORACLE_PYTHON`); the talker, code predictor and speech tokenizer are exported
+together.
 
 ### Check an export
 

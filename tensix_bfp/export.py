@@ -379,6 +379,9 @@ FAMILIES = {
     ),
     # Qwen3 dense: Llama's projections, a per-head q_norm and k_norm inside the attention
     "qwen3": Family("qwen3", "model.", 0.0, {**ATTENTION, **DENSE_MLP}, LLAMA_GROUPS),
+    "qwen3_tts": Family(
+        "qwen3_tts", "talker.model.", 0.0, {**ATTENTION, **DENSE_MLP}, LLAMA_GROUPS
+    ),
     # Qwen2 / Qwen2.5: Llama's projections with a bias on q, k and v (kept as stored)
     "qwen2": Family("qwen2", "model.", 0.0, {**ATTENTION, **DENSE_MLP}, LLAMA_GROUPS),
     # Gemma 4 dense text decoder: sliding and full attention, norms before and after each block
@@ -1050,6 +1053,10 @@ def export(
         return export_whisper(
             cfg, model_dir, out_dir, variant, device, data_dir, method, bfp8, manifest_format
         )
+    if cfg["model"]["family"] == "qwen3_tts":
+        from .qwen3_tts import export_speech
+
+        return export_speech(cfg, model_dir, out_dir, spec, device, data_dir, method, bfp8)
     torch.set_grad_enabled(False)
     set_tf32(device, tf32)
     torch.set_default_device(device)

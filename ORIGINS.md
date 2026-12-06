@@ -25,9 +25,9 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 |---|---|---|---|---|---|
 | `.gitignore` | ours |  | 0 | 0 | ignore patterns |
 | `AGENTS.md` | ours |  | 40 | 0 | instructions for coding agents |
-| `CHANGELOG.md` | ours |  | 70 | 0 | documentation |
+| `CHANGELOG.md` | ours |  | 72 | 0 | documentation |
 | `CLAUDE.md` | ours |  | 0 | 0 | symbolic link to AGENTS.md |
-| `README.md` | ours |  | 138 | 0 | documentation |
+| `README.md` | ours |  | 141 | 0 | documentation |
 | `assets/xylolabs-lockup-dark.svg` | ours |  | 1 | 0 | Xylolabs' logo, hand-written SVG; no generator script |
 | `assets/xylolabs-lockup.svg` | ours |  | 1 | 0 | Xylolabs' logo, hand-written SVG; no generator script |
 | `configs/arete-27b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
@@ -50,6 +50,11 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `configs/qwen3-32b.toml` | ours |  | 9 | 0 | the export configuration of a published checkpoint |
 | `configs/qwen3-4b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
 | `configs/qwen3-8b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
+| `configs/qwen3-tts-12hz-0.6b-base.toml` | ours |  | 6 | 1 | Qwen3-TTS 0.6B Base export configuration |
+| `configs/qwen3-tts-12hz-0.6b-customvoice.toml` | ours |  | 6 | 1 | Qwen3-TTS 0.6B CustomVoice export configuration |
+| `configs/qwen3-tts-12hz-1.7b-base.toml` | ours |  | 6 | 1 | Qwen3-TTS 1.7B Base export configuration |
+| `configs/qwen3-tts-12hz-1.7b-customvoice.toml` | ours |  | 6 | 1 | Qwen3-TTS 1.7B CustomVoice export configuration |
+| `configs/qwen3-tts-12hz-1.7b-voicedesign.toml` | ours |  | 6 | 1 | Qwen3-TTS 1.7B VoiceDesign export configuration |
 | `configs/qwen35-0.8b.toml` | ours |  | 10 | 0 | the export configuration of a published checkpoint |
 | `configs/qwen35-4b.toml` | ours |  | 3 | 0 | the export configuration of a published checkpoint |
 | `configs/qwen35-9b.toml` | ours |  | 3 | 0 | the export configuration of a published checkpoint |
@@ -63,27 +68,29 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tensix_bfp/bfp.py` | ours |  | 69 | 1 | TT-NN's bfloat8_b and bfloat4_b rounding in torch, written from TT-NN's documented format and compared with stock ttnn's own packing (`tests/test_ttnn_pack.py`) |
 | `tensix_bfp/chronos3.py` | ours |  | 252 | 7 | Chronos-3 checkpoint export, calibration forward pass and synthetic CC0-1.0 series |
 | `tensix_bfp/data.py` | ours |  | 86 | 4 | downloads the calibration and evaluation texts at run time; no text is shipped |
-| `tensix_bfp/export.py` | ours |  | 530 | 13 | the exporter, using transformers' public API for LLMs and dispatching Chronos-3 to its exporter |
+| `tensix_bfp/export.py` | ours |  | 534 | 13 | the exporter, using transformers' public API for LLMs and dispatching Chronos-3 to its exporter |
 | `tensix_bfp/gptq.py` | ours |  | 93 | 1 | GPTQ (Frantar et al., 2022, arXiv:2210.17323), implemented from the paper |
 | `tensix_bfp/kl.py` | ours |  | 58 | 2 | mean KL, top-1 and top-5 against the bf16 model; its sequences are cut as llama.cpp's perplexity tool cuts them (the behavior, not its code) |
 | `tensix_bfp/ministral3.py` | ours |  | 39 | 3 | Ministral 3's release to a text-only checkpoint |
-| `tensix_bfp/packed.py` | ours |  | 390 | 7 | packed checkpoints in TT-NN's tile byte layout, written to a written spec of our own design, compared with tt-metal v0.81.1's public packer source and stock ttnn (`tests/test_ttnn_pack.py`); holds the one list of declared tensors (`declared_tensors`) that both check tools use, so it still runs alone |
+| `tensix_bfp/packed.py` | ours |  | 457 | 8 | packed checkpoints in TT-NN's tile byte layout, written to a written spec of our own design, compared with tt-metal v0.81.1's public packer source and stock ttnn (`tests/test_ttnn_pack.py`); holds the one list of declared tensors (`declared_tensors`) that both check tools use, so it still runs alone |
+| `tensix_bfp/qwen3_tts.py` | ours |  | 129 | 6 | Qwen3-TTS talker, code predictor and speech tokenizer export |
+| `tensix_bfp/speech_calibration.py` | ours |  | 127 | 6 | Qwen3-TTS calibration through the offline qwen-tts reference |
 | `tensix_bfp/whisper.py` | ours |  | 106 | 3 | Whisper checkpoint export and audio calibration |
 | `tests/test_bfp.py` | ours |  | 119 | 4 | adds directed edge vectors frozen from TT-NN 0.81.1 (ties, clamp, subnormal flush, zeros, signs), compared by bit pattern so that a zero's sign counts |
 | `tests/test_cache_paths.py` | ours |  | 40 | 7 | cache confinement, directory creation, and a new cache file for a changed weight, with a stand-in for ttnn |
 | `tests/test_check_tools.py` | ours |  | 206 | 15 | adds the row-order, global-linear and extra-matrix tests |
 | `tests/test_data.py` | ours |  | 20 | 1 |  |
 | `tests/test_declared_sections.py` | ours |  | 164 | 4 | every declared section is packed and run through `packed.verify` and `tools/verify_grid.py`, conflicting formats and qkv_row_order exports are refused |
-| `tests/test_export_tiny.py` | ours |  | 225 | 11 |  |
+| `tests/test_export_tiny.py` | ours |  | 278 | 12 |  |
 | `tests/test_gptq.py` | ours |  | 39 | 4 |  |
 | `tests/test_head_rounding.py` | ours |  | 114 | 7 | the LM head goes through the routine its format and the options name, on its grid, and unchanged for --method gptq --bfp8 rtn |
 | `tests/test_origins.py` | ours |  | 20 | 4 | every tracked file is listed in ORIGINS.md exactly once |
 | `tests/test_packed.py` | ours |  | 269 | 16 |  |
 | `tests/test_shard_names.py` | ours |  | 141 | 9 | shard names that leave their directory, and cache-style snapshots |
 | `tests/test_ttnn_pack.py` | ours |  | 150 | 14 | bfp.py and packed.py against stock ttnn's packer; the checker on global linears, extra matrices, conflicting formats and a cache-style snapshot |
-| `tools/pack_tensix.py` | ours |  | 64 | 5 | packs a checkpoint with `ttnn.as_tensor` and checks the round trip; applies a declared `qkv_row_order`; checks every declared section through `packed.py`'s `declared_tensors`; names each cache file by the matrix it packs |
+| `tools/pack_tensix.py` | ours |  | 66 | 5 | packs a checkpoint with `ttnn.as_tensor` and checks the round trip; applies a declared `qkv_row_order`; checks every declared section through `packed.py`'s `declared_tensors`; names each cache file by the matrix it packs |
 | `tools/row_order.py` | ours |  | 46 | 1 | the `spark-llama` row order of a fused q/k/v projection, written to a written spec of our own design from the public Spark-X2.6-4B config and model code; shared by both check tools |
-| `tools/verify_grid.py` | ours |  | 59 | 4 | checks that every quantized matrix is on its grid; applies a declared `qkv_row_order`; checks every declared section through `packed.py`'s `declared_tensors` |
+| `tools/verify_grid.py` | ours |  | 61 | 4 | checks that every quantized matrix is on its grid; applies a declared `qkv_row_order`; checks every declared section through `packed.py`'s `declared_tensors` |
 
 ## Method
 
@@ -137,6 +144,9 @@ The Chronos-3 recount in 6 updates the rows it names.
    `README.md` and `CHANGELOG.md` were counted with the line comparison in 1 and the tt-metal v0.81.1 line index.
 7. **Whisper exports, 2026-12-06.** The two Whisper configs, `tensix_bfp/whisper.py`, `tensix_bfp/export.py`,
    `tests/test_export_tiny.py`, `README.md` and `CHANGELOG.md` were counted the same way.
+8. **Qwen3-TTS exports, 2026-12-06.** The five Qwen3-TTS configs, `tensix_bfp/qwen3_tts.py`,
+   `tensix_bfp/speech_calibration.py`, `tensix_bfp/export.py`, `tensix_bfp/packed.py`, `tools/pack_tensix.py`,
+   `tools/verify_grid.py`, `tests/test_export_tiny.py`, `README.md` and `CHANGELOG.md` were counted the same way.
 
 ## Third-party model code and configs
 

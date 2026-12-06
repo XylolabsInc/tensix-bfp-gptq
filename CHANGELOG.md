@@ -7,6 +7,8 @@
   quantile head.
 - Whisper large-v3 and large-v3-turbo exports. BFP4 rounds the encoder MLPs to BFP4 with GPTQ on
   hash-pinned FLEURS dev clips (CC BY 4.0) and the other matrices to BFP8; the LM head stays bf16.
+- Qwen3-TTS 12 Hz exports (0.6B and 1.7B CustomVoice, 1.7B VoiceDesign, 0.6B and 1.7B Base) in BFP4 and BFP8, with
+  the talker, code predictor and speech tokenizer; `pack_tensix.py` and `verify_grid.py` read their two indices.
 
 ### Fixed
 - `answers` refuses a verdict when the main reference run lacks a selected item.
