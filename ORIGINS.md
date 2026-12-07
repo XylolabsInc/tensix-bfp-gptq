@@ -25,9 +25,9 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 |---|---|---|---|---|---|
 | `.gitignore` | ours |  | 0 | 0 | ignore patterns |
 | `AGENTS.md` | ours |  | 40 | 0 | instructions for coding agents |
-| `CHANGELOG.md` | ours |  | 77 | 0 | documentation |
+| `CHANGELOG.md` | ours |  | 85 | 0 | documentation |
 | `CLAUDE.md` | ours |  | 0 | 0 | symbolic link to AGENTS.md |
-| `README.md` | ours |  | 142 | 0 | documentation |
+| `README.md` | ours |  | 147 | 0 | documentation |
 | `assets/xylolabs-lockup-dark.svg` | ours |  | 1 | 0 | Xylolabs' logo, hand-written SVG; no generator script |
 | `assets/xylolabs-lockup.svg` | ours |  | 1 | 0 | Xylolabs' logo, hand-written SVG; no generator script |
 | `configs/arete-27b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
@@ -36,11 +36,14 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `configs/chronos-3-mini.toml` | ours |  | 1 | 1 | Chronos-3 mini export configuration |
 | `configs/chronos-3-small.toml` | ours |  | 2 | 1 | Chronos-3 small export configuration, including the mixed BFP4 recipe |
 | `configs/chronos-3-tiny.toml` | ours |  | 1 | 1 | Chronos-3 tiny export configuration |
+| `configs/flung-8b.toml` | ours |  | 3 | 1 | FLUNG-8B denoising-trajectory export configuration |
 | `configs/gemma4-12b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
 | `configs/gemma4-31b.toml` | ours |  | 4 | 0 | the export configuration of a published checkpoint |
 | `configs/gemma4-e2b-qat.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
 | `configs/gemma4-e2b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
 | `configs/gemma4-e4b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
+| `configs/gr00t-n17-3b.toml` | ours |  | 2 | 1 | GR00T-N1.7-3B Spectral-Gram CD export configuration |
+| `configs/inkling-2-mini.toml` | ours |  | 3 | 1 | Inkling-2-Mini recurrent MoE export configuration |
 | `configs/llama-3.1-8b-cal4x.toml` | ours |  | 6 | 0 | the export configuration of a published checkpoint |
 | `configs/llama-3.1-8b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
 | `configs/ministral3-14b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
@@ -59,7 +62,9 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `configs/qwen35-4b.toml` | ours |  | 3 | 0 | the export configuration of a published checkpoint |
 | `configs/qwen35-9b.toml` | ours |  | 3 | 0 | the export configuration of a published checkpoint |
 | `configs/qwen38-27b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
+| `configs/qwen4-35b-a3b.toml` | ours |  | 4 | 0 | Qwen4-35B-A3B MoE export configuration |
 | `configs/rldx-1.1-ft-gr1.toml` | ours |  | 4 | 1 | RLDX-1.1 GR-1 policy export and decoder calibration configuration |
+| `configs/tml-d24-varloop.toml` | ours |  | 4 | 1 | TML-d24-varloop recurrent MoE export configuration |
 | `configs/whisper-large-v3-turbo.toml` | ours |  | 61 | 1 | Whisper large-v3-turbo export configuration and pinned calibration clips |
 | `configs/whisper-large-v3.toml` | ours |  | 60 | 1 | Whisper large-v3 export configuration and pinned calibration clips |
 | `pyproject.toml` | ours |  | 25 | 0 | package metadata |
@@ -69,12 +74,16 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tensix_bfp/bfp.py` | ours |  | 69 | 1 | TT-NN's bfloat8_b and bfloat4_b rounding in torch, written from TT-NN's documented format and compared with stock ttnn's own packing (`tests/test_ttnn_pack.py`) |
 | `tensix_bfp/chronos3.py` | ours |  | 252 | 7 | Chronos-3 checkpoint export, calibration forward pass and synthetic CC0-1.0 series |
 | `tensix_bfp/data.py` | ours |  | 86 | 4 | downloads the calibration and evaluation texts at run time; no text is shipped |
-| `tensix_bfp/export.py` | ours |  | 558 | 13 | the exporter, using transformers' public API for LLMs and dispatching Chronos-3 to its exporter |
+| `tensix_bfp/export.py` | ours |  | 572 | 13 | the exporter, using transformers' public API for LLMs and dispatching Chronos-3 to its exporter |
+| `tensix_bfp/flung.py` | ours |  | 135 | 7 | FLUNG-8B denoising-trajectory calibration and BFP export |
 | `tensix_bfp/gptq.py` | ours |  | 93 | 1 | GPTQ (Frantar et al., 2022, arXiv:2210.17323), implemented from the paper |
+| `tensix_bfp/gr00t.py` | ours |  | 155 | 5 | GR00T-N1.7-3B Spectral-Gram CD calibration and BFP export |
+| `tensix_bfp/inkling2.py` | ours |  | 114 | 4 | Inkling-2 / Varloop NVFP4 and BFP upload-grid export |
 | `tensix_bfp/kl.py` | ours |  | 58 | 2 | mean KL, top-1 and top-5 against the bf16 model; its sequences are cut as llama.cpp's perplexity tool cuts them (the behavior, not its code) |
 | `tensix_bfp/ministral3.py` | ours |  | 39 | 3 | Ministral 3's release to a text-only checkpoint |
 | `tensix_bfp/packed.py` | ours |  | 457 | 8 | packed checkpoints in TT-NN's tile byte layout, written to a written spec of our own design, compared with tt-metal v0.81.1's public packer source and stock ttnn (`tests/test_ttnn_pack.py`); holds the one list of declared tensors (`declared_tensors`) that both check tools use, so it still runs alone |
 | `tensix_bfp/qwen3_tts.py` | ours |  | 129 | 6 | Qwen3-TTS talker, code predictor and speech tokenizer export |
+| `tensix_bfp/qwen4.py` | ours |  | 367 | 8 | Qwen4 MoE exporter, GPTQ/RTN routing, and INT2-b32 PLE sidecar packing |
 | `tensix_bfp/rldx.py` | ours |  | 124 | 3 | RLDX-1.1 GR-1 policy export and packed tile layout |
 | `tensix_bfp/speech_calibration.py` | ours |  | 127 | 6 | Qwen3-TTS calibration through the offline qwen-tts reference |
 | `tensix_bfp/whisper.py` | ours |  | 106 | 3 | Whisper checkpoint export and audio calibration |
@@ -84,10 +93,14 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tests/test_data.py` | ours |  | 20 | 1 |  |
 | `tests/test_declared_sections.py` | ours |  | 164 | 4 | every declared section is packed and run through `packed.verify` and `tools/verify_grid.py`, conflicting formats and qkv_row_order exports are refused |
 | `tests/test_export_tiny.py` | ours |  | 352 | 13 |  |
+| `tests/test_flung.py` | ours |  | 59 | 4 | FLUNG-8B exporter, grid parity, and config tests |
 | `tests/test_gptq.py` | ours |  | 39 | 4 |  |
+| `tests/test_gr00t.py` | ours |  | 73 | 5 | GR00T-N1.7-3B exporter, Spectral-Gram CD, and verify_grid tests |
 | `tests/test_head_rounding.py` | ours |  | 114 | 7 | the LM head goes through the routine its format and the options name, on its grid, and unchanged for --method gptq --bfp8 rtn |
+| `tests/test_inkling2.py` | ours |  | 61 | 3 | Inkling-2 / Varloop exporter and export.json schema tests |
 | `tests/test_origins.py` | ours |  | 20 | 4 | every tracked file is listed in ORIGINS.md exactly once |
 | `tests/test_packed.py` | ours |  | 269 | 16 |  |
+| `tests/test_qwen4_export.py` | ours |  | 140 | 7 | Qwen4 MoE exporter, INT2-b32 PLE packing, and grid tests |
 | `tests/test_shard_names.py` | ours |  | 141 | 9 | shard names that leave their directory, and cache-style snapshots |
 | `tests/test_ttnn_pack.py` | ours |  | 150 | 14 | bfp.py and packed.py against stock ttnn's packer; the checker on global linears, extra matrices, conflicting formats and a cache-style snapshot |
 | `tools/pack_tensix.py` | ours |  | 84 | 6 | packs a checkpoint with `ttnn.as_tensor` and checks the round trip; applies a declared `qkv_row_order`; checks every declared section through `packed.py`'s `declared_tensors`; names each cache file by the matrix it packs |
@@ -152,6 +165,7 @@ The Chronos-3 recount in 6 updates the rows it names.
 9. **RLDX-1.1 GR-1 exports, 2026-12-06.** The RLDX config and exporter, `tensix_bfp/export.py`,
    `tests/test_check_tools.py`, `tests/test_export_tiny.py`, `tools/pack_tensix.py`, `tools/verify_grid.py`
    and `CHANGELOG.md` were counted the same way.
+10. **Qwen4 MoE, GR00T-N1.7-3B, FLUNG-8B and Inkling-2 / Varloop exports, 2026-12-07.** The five configs, `tensix_bfp/qwen4.py`, `tensix_bfp/gr00t.py`, `tensix_bfp/flung.py`, `tensix_bfp/inkling2.py`, `tensix_bfp/export.py`, their four test files, `README.md` and `CHANGELOG.md` were counted the same way.
 
 ## Third-party model code and configs
 

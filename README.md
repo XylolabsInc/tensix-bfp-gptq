@@ -73,6 +73,10 @@ For tt-metal older than v0.83, `soc_descriptor.yaml` must sit beside the simulat
 | `chronos3` | Chronos-3 (time-series forecasting) | `chronos-3-tiny`, `chronos-3-mini`, `chronos-3-small`, `chronos-3-base`, `chronos-3-large` |
 | `whisper` | Whisper (speech recognition) | `whisper-large-v3`, `whisper-large-v3-turbo` |
 | `qwen3_tts` | Qwen3-TTS 12 Hz (speech synthesis) | `qwen3-tts-12hz-0.6b-customvoice`, `qwen3-tts-12hz-1.7b-customvoice`, `qwen3-tts-12hz-1.7b-voicedesign`, `qwen3-tts-12hz-0.6b-base`, `qwen3-tts-12hz-1.7b-base` |
+| `qwen4_moe` | Qwen4 MoE (mHC, PLE, sigmoid GDN, routed and shared experts) | `qwen4-35b-a3b` |
+| `gr00t` | NVIDIA GR00T-N1.7-3B (vision-language-action policy) | `gr00t-n17-3b` |
+| `flung` | FLUNG-8B (flow-matching Text-DiT) | `flung-8b` |
+| `inkling2_loop` | Inkling-2-Mini and TML-d24-varloop (recurrent MoE) | `inkling-2-mini`, `tml-d24-varloop` |
 
 ## Usage
 
@@ -122,6 +126,7 @@ The other options:
 - `--manifest-format 1|2`: whether `quant4.json` records the LM head's source tensor (2, the
   default, does).
 - `--no-tf32`: turns off TF32 for float32 matrix multiplications.
+- `--ple-format bfp4|int2_b32_sym|bf16`: selects the Qwen4 MoE PLE n-gram table format.
 
 `--method` and `--bfp8` also apply to the LM head. Quantizing a tied head also quantizes the shared
 embedding.

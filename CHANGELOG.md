@@ -2,6 +2,14 @@
 
 ## Unreleased
 ### Added
+- Qwen4 MoE (`qwen4_moe`) exporter and `configs/qwen4-35b-a3b.toml` with routed/shared expert quantization,
+  `--ple-format` (`bfp4`, `int2_b32_sym`, `bf16`), and INT2-b32 symmetric PLE sidecar packing.
+- GR00T-N1.7-3B (`gr00t`) exporter and `configs/gr00t-n17-3b.toml` using Spectral-Gram coordinate descent across
+  vision, language, and DiT projections.
+- FLUNG-8B (`flung`) exporter and `configs/flung-8b.toml` using denoising-trajectory Hessian calibration and
+  block-16 shared-exponent search with Jacobi coordinate descent.
+- Inkling-2 / Varloop (`inkling2_loop`) exporter and configs (`configs/inkling-2-mini.toml`,
+  `configs/tml-d24-varloop.toml`) writing `export.json` upload-grid layouts.
 - Chronos-3 exports for tiny, mini, small, base and large. BFP4 uses synthetic CC0-1.0 calibration
   series. The small BFP4 recipe uses BFP8 for the final encoder block's projections and the
   quantile head.
