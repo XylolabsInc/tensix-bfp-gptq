@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Xylolabs
+[model]
+name = "Inkling-2-Mini"
+family = "inkling2_loop"
+upstream = "thinkingmachines/Inkling-2-Mini"
+export_format = "inkling-upload-grid-v1"
+
+[quant]
+variants = ["bfp4"]

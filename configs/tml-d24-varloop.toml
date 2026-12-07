@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Xylolabs
+[model]
+name = "TML-d24-varloop-research"
+family = "inkling2_loop"
+upstream = "thinkingmachines/TML-d24-varloop-research"
+export_format = "varloop-upload-grid-v1"
+
+[quant]
+variants = ["bfp4"]
