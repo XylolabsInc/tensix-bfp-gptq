@@ -33,8 +33,16 @@ from safetensors import safe_open
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "tensix_bfp")]
-import packed as packed_checkpoint  # noqa: E402
-import row_order  # noqa: E402
+try:
+    import packed as packed_checkpoint  # noqa: E402
+    import row_order  # noqa: E402
+except ModuleNotFoundError as e:
+    if e.name not in ("packed", "row_order"):
+        raise
+    raise SystemExit(
+        f"ERROR: {e.name}.py is missing: this script needs packed.py (tensix_bfp/packed.py) and "
+        "row_order.py (tools/row_order.py) of github.com/XylolabsInc/tensix-bfp-gptq beside it"
+    ) from None
 
 MANTISSA_BITS = {"bfp4": 3, "bfp8": 7}
 

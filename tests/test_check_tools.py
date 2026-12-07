@@ -40,6 +40,24 @@ def verify(directory, *args):
     )
 
 
+@pytest.mark.parametrize("tool", ["verify_grid.py", "pack_tensix.py"])
+def test_a_tool_copied_alone_names_the_files_it_needs(tmp_path, tool):
+    """A model repo that ships the tool without packed.py and row_order.py."""
+    (tmp_path / tool).write_text((ROOT / "tools" / tool).read_text())
+    stub = tmp_path / "stub"  # pack_tensix.py imports ttnn first
+    stub.mkdir()
+    (stub / "ttnn.py").write_text("bfloat4_b = bfloat8_b = None\n")
+    run = "import runpy, sys; sys.path.insert(0, sys.argv[1]); sys.argv = sys.argv[2:]; "
+    run += "runpy.run_path(sys.argv[0], run_name='__main__')"
+    r = subprocess.run(
+        [sys.executable, "-I", "-c", run, str(stub), str(tmp_path / tool), str(tmp_path)],
+        capture_output=True,
+        text=True,
+    )
+    assert r.returncode == 1 and "Traceback" not in r.stderr, r.stderr
+    assert "packed.py is missing" in r.stderr and "row_order.py" in r.stderr, r.stderr
+
+
 def test_pack_tool_decodes_gr1_tiles_before_ttnn(tmp_path, monkeypatch):
     from tensix_bfp import packed
 

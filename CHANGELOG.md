@@ -13,6 +13,8 @@
   check tools read the policy tile records.
 
 ### Fixed
+- `tools/verify_grid.py` and `tools/pack_tensix.py` copied without `packed.py` and `row_order.py` name the
+  files they need instead of stopping with a `ModuleNotFoundError`.
 - `answers` refuses a verdict when the main reference run lacks a selected item.
 - An RTN export fails on a missing expected projection, and `--no-tf32` turns TF32 off in a reused interpreter.
 - `bfp_search` flushes a forced candidate whose shared exponent field is zero, as the packer does.
