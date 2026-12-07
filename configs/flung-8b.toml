@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Xylolabs
+[model]
+name = "flung-8b"
+family = "flung"
+upstream = "black-forest-labs/flung-8b"
+
+[quant]
+variants = ["bfp8", "bfp4"]
+damp = 0.01
+jacobi_sweeps = 4
+timesteps = [0.05, 0.25, 0.5, 0.75, 0.95]

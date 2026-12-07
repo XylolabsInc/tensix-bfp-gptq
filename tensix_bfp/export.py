@@ -1122,6 +1122,10 @@ def export(
         from .gr00t import export_gr00t
 
         return export_gr00t(cfg, model_dir, out_dir, spec, device)
+    if cfg["model"]["family"] == "flung":
+        from .flung import export_flung
+
+        return export_flung(cfg, model_dir, out_dir, spec, device)
     torch.set_grad_enabled(False)
     set_tf32(device, tf32)
     torch.set_default_device(device)
