@@ -1036,6 +1036,7 @@ def export(
     source_revision=None,
     processor=None,
     calibrated_decoder=None,
+    ple_format=None,
 ):
     """Write the export of variant `spec` of the checkpoint in model_dir to out_dir."""
     if family_args:
@@ -1099,6 +1100,24 @@ def export(
         from .qwen3_tts import export_speech
 
         return export_speech(cfg, model_dir, out_dir, spec, device, data_dir, method, bfp8)
+    if cfg["model"]["family"] == "qwen4_moe":
+        from .qwen4 import export_qwen4
+
+        set_tf32(device, tf32)
+        return export_qwen4(
+            cfg,
+            model_dir,
+            out_dir,
+            spec,
+            device,
+            data_dir,
+            method,
+            bfp8,
+            manifest_format,
+            ple_format=ple_format,
+        )
+    if ple_format is not None:
+        raise ValueError("--ple-format is only used for qwen4_moe")
     torch.set_grad_enabled(False)
     set_tf32(device, tf32)
     torch.set_default_device(device)
@@ -1205,6 +1224,11 @@ def main(argv=None):
         action="store_true",
         help="do not enable TF32 float32 matmuls on CUDA (the published exports had them on)",
     )
+    ap.add_argument(
+        "--ple-format",
+        choices=["bfp4", "int2_b32_sym", "bf16"],
+        help="Qwen4 MoE PLE n-gram table format (default from config or variant)",
+    )
     a = ap.parse_args(argv)
     cfg = load_config(a.config)
     spec = a.variant
@@ -1229,6 +1253,7 @@ def main(argv=None):
         source_revision=a.source_revision,
         processor=a.processor,
         calibrated_decoder=a.calibrated_decoder,
+        ple_format=a.ple_format,
     )
     return 0
 
