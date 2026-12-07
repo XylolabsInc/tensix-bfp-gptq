@@ -1118,6 +1118,10 @@ def export(
         )
     if ple_format is not None:
         raise ValueError("--ple-format is only used for qwen4_moe")
+    if cfg["model"]["family"] == "gr00t":
+        from .gr00t import export_gr00t
+
+        return export_gr00t(cfg, model_dir, out_dir, spec, device)
     torch.set_grad_enabled(False)
     set_tf32(device, tf32)
     torch.set_default_device(device)

@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Xylolabs
+[model]
+name = "GR00T-N1.7-3B"
+family = "gr00t"
+upstream = "nvidia/GR00T-N1.7-3B"
+
+[quant]
+variants = ["bfp8", "bfp4"]
+shifts = [-2, -1, 0, 1]
+sweeps = 4
+damp = 0.01
