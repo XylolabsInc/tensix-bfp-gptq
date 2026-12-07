@@ -25,9 +25,9 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 |---|---|---|---|---|---|
 | `.gitignore` | ours |  | 0 | 0 | ignore patterns |
 | `AGENTS.md` | ours |  | 40 | 0 | instructions for coding agents |
-| `CHANGELOG.md` | ours |  | 74 | 0 | documentation |
+| `CHANGELOG.md` | ours |  | 77 | 0 | documentation |
 | `CLAUDE.md` | ours |  | 0 | 0 | symbolic link to AGENTS.md |
-| `README.md` | ours |  | 141 | 0 | documentation |
+| `README.md` | ours |  | 142 | 0 | documentation |
 | `assets/xylolabs-lockup-dark.svg` | ours |  | 1 | 0 | Xylolabs' logo, hand-written SVG; no generator script |
 | `assets/xylolabs-lockup.svg` | ours |  | 1 | 0 | Xylolabs' logo, hand-written SVG; no generator script |
 | `configs/arete-27b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
@@ -80,7 +80,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tensix_bfp/whisper.py` | ours |  | 106 | 3 | Whisper checkpoint export and audio calibration |
 | `tests/test_bfp.py` | ours |  | 119 | 4 | adds directed edge vectors frozen from TT-NN 0.81.1 (ties, clamp, subnormal flush, zeros, signs), compared by bit pattern so that a zero's sign counts |
 | `tests/test_cache_paths.py` | ours |  | 40 | 7 | cache confinement, directory creation, and a new cache file for a changed weight, with a stand-in for ttnn |
-| `tests/test_check_tools.py` | ours |  | 221 | 16 | adds the row-order, global-linear and extra-matrix tests |
+| `tests/test_check_tools.py` | ours |  | 232 | 16 | adds the row-order, global-linear and extra-matrix tests |
 | `tests/test_data.py` | ours |  | 20 | 1 |  |
 | `tests/test_declared_sections.py` | ours |  | 164 | 4 | every declared section is packed and run through `packed.verify` and `tools/verify_grid.py`, conflicting formats and qkv_row_order exports are refused |
 | `tests/test_export_tiny.py` | ours |  | 352 | 13 |  |
@@ -90,9 +90,9 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tests/test_packed.py` | ours |  | 269 | 16 |  |
 | `tests/test_shard_names.py` | ours |  | 141 | 9 | shard names that leave their directory, and cache-style snapshots |
 | `tests/test_ttnn_pack.py` | ours |  | 150 | 14 | bfp.py and packed.py against stock ttnn's packer; the checker on global linears, extra matrices, conflicting formats and a cache-style snapshot |
-| `tools/pack_tensix.py` | ours |  | 80 | 5 | packs a checkpoint with `ttnn.as_tensor` and checks the round trip; applies a declared `qkv_row_order`; checks every declared section through `packed.py`'s `declared_tensors`; names each cache file by the matrix it packs |
+| `tools/pack_tensix.py` | ours |  | 84 | 6 | packs a checkpoint with `ttnn.as_tensor` and checks the round trip; applies a declared `qkv_row_order`; checks every declared section through `packed.py`'s `declared_tensors`; names each cache file by the matrix it packs |
 | `tools/row_order.py` | ours |  | 46 | 1 | the `spark-llama` row order of a fused q/k/v projection, written to a written spec of our own design from the public Spark-X2.6-4B config and model code; shared by both check tools |
-| `tools/verify_grid.py` | ours |  | 82 | 4 | checks that every quantized matrix is on its grid; applies a declared `qkv_row_order`; checks every declared section through `packed.py`'s `declared_tensors` |
+| `tools/verify_grid.py` | ours |  | 86 | 5 | checks that every quantized matrix is on its grid; applies a declared `qkv_row_order`; checks every declared section through `packed.py`'s `declared_tensors` |
 
 ## Method
 

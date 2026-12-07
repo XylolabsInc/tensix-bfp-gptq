@@ -12,6 +12,9 @@
 - RLDX-1.1 GR-1 policy exports in BFP8 and mixed BFP4, with calibrated decoder tiles for BFP4; the packing and grid
   check tools read the policy tile records.
 
+### Changed
+- The `ttnn` extra pins ttnn 0.83.0, and the README's simulator steps use tt-metal v0.83.0 and SFPI 7.96.0.
+
 ### Fixed
 - `tools/verify_grid.py` and `tools/pack_tensix.py` copied without `packed.py` and `row_order.py` name the
   files they need instead of stopping with a `ModuleNotFoundError`.

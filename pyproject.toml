@@ -32,8 +32,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# ttnn 0.81.1 ships wheels for CPython 3.10 and 3.12 only, on Linux x86_64 (manylinux_2_34)
-ttnn = ["ttnn==0.81.1; python_version == '3.12' and sys_platform == 'linux' and platform_machine == 'x86_64'"]
+# ttnn 0.83.0 ships wheels for CPython 3.10 and 3.12 only, on Linux x86_64 (manylinux_2_34)
+ttnn = ["ttnn==0.83.0; python_version == '3.12' and sys_platform == 'linux' and platform_machine == 'x86_64'"]
 test = ["pytest>=9"]
 
 [project.scripts]
