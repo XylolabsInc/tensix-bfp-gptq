@@ -25,7 +25,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 |---|---|---|---|---|---|
 | `.gitignore` | ours |  | 0 | 0 | ignore patterns |
 | `AGENTS.md` | ours |  | 40 | 0 | instructions for coding agents |
-| `CHANGELOG.md` | ours |  | 85 | 0 | documentation |
+| `CHANGELOG.md` | ours |  | 87 | 0 | documentation |
 | `CLAUDE.md` | ours |  | 0 | 0 | symbolic link to AGENTS.md |
 | `README.md` | ours |  | 147 | 0 | documentation |
 | `assets/xylolabs-lockup-dark.svg` | ours |  | 1 | 0 | Xylolabs' logo, hand-written SVG; no generator script |
@@ -36,7 +36,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `configs/chronos-3-mini.toml` | ours |  | 1 | 1 | Chronos-3 mini export configuration |
 | `configs/chronos-3-small.toml` | ours |  | 2 | 1 | Chronos-3 small export configuration, including the mixed BFP4 recipe |
 | `configs/chronos-3-tiny.toml` | ours |  | 1 | 1 | Chronos-3 tiny export configuration |
-| `configs/flung-8b.toml` | ours |  | 3 | 1 | FLUNG-8B denoising-trajectory export configuration |
+| `configs/flung-8b.toml` | ours |  | 5 | 1 | FLUNG-8B denoising-trajectory export configuration |
 | `configs/gemma4-12b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
 | `configs/gemma4-31b.toml` | ours |  | 4 | 0 | the export configuration of a published checkpoint |
 | `configs/gemma4-e2b-qat.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
@@ -75,7 +75,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tensix_bfp/chronos3.py` | ours |  | 252 | 7 | Chronos-3 checkpoint export, calibration forward pass and synthetic CC0-1.0 series |
 | `tensix_bfp/data.py` | ours |  | 86 | 4 | downloads the calibration and evaluation texts at run time; no text is shipped |
 | `tensix_bfp/export.py` | ours |  | 572 | 13 | the exporter, using transformers' public API for LLMs and dispatching Chronos-3 to its exporter |
-| `tensix_bfp/flung.py` | ours |  | 135 | 7 | FLUNG-8B denoising-trajectory calibration and BFP export |
+| `tensix_bfp/flung.py` | ours |  | 146 | 7 | FLUNG-8B denoising-trajectory calibration and BFP export |
 | `tensix_bfp/gptq.py` | ours |  | 93 | 1 | GPTQ (Frantar et al., 2022, arXiv:2210.17323), implemented from the paper |
 | `tensix_bfp/gr00t.py` | ours |  | 155 | 5 | GR00T-N1.7-3B Spectral-Gram CD calibration and BFP export |
 | `tensix_bfp/inkling2.py` | ours |  | 114 | 4 | Inkling-2 / Varloop NVFP4 and BFP upload-grid export |
@@ -93,7 +93,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tests/test_data.py` | ours |  | 20 | 1 |  |
 | `tests/test_declared_sections.py` | ours |  | 164 | 4 | every declared section is packed and run through `packed.verify` and `tools/verify_grid.py`, conflicting formats and qkv_row_order exports are refused |
 | `tests/test_export_tiny.py` | ours |  | 352 | 13 |  |
-| `tests/test_flung.py` | ours |  | 59 | 4 | FLUNG-8B exporter, grid parity, and config tests |
+| `tests/test_flung.py` | ours |  | 75 | 4 | FLUNG-8B exporter, grid parity, and config tests |
 | `tests/test_gptq.py` | ours |  | 39 | 4 |  |
 | `tests/test_gr00t.py` | ours |  | 73 | 5 | GR00T-N1.7-3B exporter, Spectral-Gram CD, and verify_grid tests |
 | `tests/test_head_rounding.py` | ours |  | 114 | 7 | the LM head goes through the routine its format and the options name, on its grid, and unchanged for --method gptq --bfp8 rtn |

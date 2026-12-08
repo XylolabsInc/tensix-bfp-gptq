@@ -31,7 +31,10 @@ CONDITIONING_LINEARS = frozenset(
     }
 )
 
-_TRUNK_RE = re.compile(r"^blocks\.(\d+)\.(?:mod[12]\.lin|attn\.(?:qkv|proj)|mlp\.[02])\.weight$")
+_TRUNK_RE = re.compile(r"^blocks\.(\d+)\.(mod[12]\.lin|attn\.(?:qkv|proj)|mlp\.[02])\.weight$")
+
+P2_PARETO_BFP8_LAYERS = frozenset({0, 1, 4, 31, 32, 33})
+FLUNG_VARIANTS = ("bfp8", "bfp4", "p2_pareto")
 
 COPY_FILES = (
     "config.json",
@@ -50,14 +53,29 @@ COPY_FILES = (
 DEFAULT_TIMESTEPS = (0.05, 0.25, 0.5, 0.75, 0.95)
 
 
-def classify_matrix(name, variant):
-    """Return ('bfp4'|'bfp8') for a FLUNG quantized linear weight, else None."""
-    if variant not in ("bfp8", "bfp4"):
-        raise ValueError(f"FLUNG variants are bfp8 and bfp4, got {variant!r}")
+def classify_matrix(name, variant, *, bfp8_mlp_layers=P2_PARETO_BFP8_LAYERS):
+    """Return ('bfp4'|'bfp8') for a FLUNG quantized linear weight, else None.
+
+    Variants:
+    - 'bfp8': all 204 trunk matrices + 6 conditioning linears in bfloat8_b.
+    - 'bfp4': all 204 trunk matrices in bfloat4_b + 6 conditioning linears in bfloat8_b.
+    - 'p2_pareto': hybrid precision keeping attention, modulation, conditioning, and sensitive
+      layers' MLPs (bfp8_mlp_layers, default {0, 1, 4, 31, 32, 33}) in bfloat8_b while
+      quantizing the remaining layers' MLPs (mlp.0, mlp.2) to bfloat4_b.
+    """
+    if variant not in FLUNG_VARIANTS:
+        raise ValueError(f"FLUNG variants are {', '.join(FLUNG_VARIANTS)}, got {variant!r}")
     if name in CONDITIONING_LINEARS:
         return "bfp8"
-    if _TRUNK_RE.match(name):
-        return variant
+    match = _TRUNK_RE.match(name)
+    if match:
+        if variant != "p2_pareto":
+            return variant
+        layer_idx = int(match.group(1))
+        proj = match.group(2)
+        if proj.startswith("mlp.") and layer_idx not in bfp8_mlp_layers:
+            return "bfp4"
+        return "bfp8"
     return None
 
 
@@ -226,9 +244,9 @@ def _load_weight_map(src):
 
 
 def export_flung(cfg, model_dir, out_dir, variant, device="cpu", hessians=None):
-    """Export FLUNG-8B weights into bfp8 or bfp4 with tensor-level quant4.json formats map."""
-    if variant not in ("bfp8", "bfp4"):
-        raise ValueError(f"FLUNG variants are bfp8 and bfp4, got {variant!r}")
+    """Export FLUNG-8B weights into bfp8, bfp4, or p2_pareto with tensor-level quant4.json formats."""
+    if variant not in FLUNG_VARIANTS:
+        raise ValueError(f"FLUNG variants are {', '.join(FLUNG_VARIANTS)}, got {variant!r}")
     src = Path(model_dir)
     config = json.loads((src / "config.json").read_text())
     if config.get("model_type") != "flung":
@@ -241,6 +259,7 @@ def export_flung(cfg, model_dir, out_dir, variant, device="cpu", hessians=None):
     qcfg = cfg.get("quant", {})
     damp = float(qcfg.get("damp", 0.01))
     sweeps = int(qcfg.get("jacobi_sweeps", 4))
+    bfp8_mlp_layers = frozenset(int(i) for i in qcfg.get("bfp8_mlp_layers", P2_PARETO_BFP8_LAYERS))
     weight_map = _load_weight_map(src)
     shards = sorted(set(weight_map.values()))
     hessians = hessians or {}
@@ -254,7 +273,7 @@ def export_flung(cfg, model_dir, out_dir, variant, device="cpu", hessians=None):
         with safe_open(str(src / shard), framework="pt") as handle:
             for name in handle.keys():  # noqa: SIM118
                 value = handle.get_tensor(name)
-                fmt = classify_matrix(name, variant)
+                fmt = classify_matrix(name, variant, bfp8_mlp_layers=bfp8_mlp_layers)
                 if fmt is not None and value.ndim == 2:
                     q = quantize_flung_weight(
                         value.to(device), fmt, hessians.get(name), damp=damp, jacobi_sweeps=sweeps
@@ -279,6 +298,8 @@ def export_flung(cfg, model_dir, out_dir, variant, device="cpu", hessians=None):
         "formats": formats,
         "wall_s": round(time.monotonic() - t0, 2),
     }
+    if variant == "p2_pareto":
+        manifest["bfp8_mlp_layers"] = sorted(bfp8_mlp_layers)
     (out / "quant4.json").write_text(json.dumps(manifest, indent=2) + "\n")
     for filename in COPY_FILES:
         if (src / filename).is_file():

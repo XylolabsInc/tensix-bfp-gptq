@@ -6,7 +6,8 @@ family = "flung"
 upstream = "black-forest-labs/flung-8b"
 
 [quant]
-variants = ["bfp8", "bfp4"]
+variants = ["bfp8", "bfp4", "p2_pareto"]
+bfp8_mlp_layers = [0, 1, 4, 31, 32, 33]
 damp = 0.01
 jacobi_sweeps = 4
 timesteps = [0.05, 0.25, 0.5, 0.75, 0.95]
