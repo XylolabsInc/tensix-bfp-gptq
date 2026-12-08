@@ -25,9 +25,9 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 |---|---|---|---|---|---|
 | `.gitignore` | ours |  | 0 | 0 | ignore patterns |
 | `AGENTS.md` | ours |  | 40 | 0 | instructions for coding agents |
-| `CHANGELOG.md` | ours |  | 87 | 0 | documentation |
+| `CHANGELOG.md` | ours |  | 96 | 0 | documentation |
 | `CLAUDE.md` | ours |  | 0 | 0 | symbolic link to AGENTS.md |
-| `README.md` | ours |  | 147 | 0 | documentation |
+| `README.md` | ours |  | 150 | 0 | documentation |
 | `assets/xylolabs-lockup-dark.svg` | ours |  | 1 | 0 | Xylolabs' logo, hand-written SVG; no generator script |
 | `assets/xylolabs-lockup.svg` | ours |  | 1 | 0 | Xylolabs' logo, hand-written SVG; no generator script |
 | `configs/arete-27b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
@@ -36,14 +36,21 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `configs/chronos-3-mini.toml` | ours |  | 1 | 1 | Chronos-3 mini export configuration |
 | `configs/chronos-3-small.toml` | ours |  | 2 | 1 | Chronos-3 small export configuration, including the mixed BFP4 recipe |
 | `configs/chronos-3-tiny.toml` | ours |  | 1 | 1 | Chronos-3 tiny export configuration |
+| `configs/cohere-transcribe-2.0-nano.toml` | ours |  | 5 | 1 | Cohere Transcribe 2.0-Nano portable component export configuration |
+| `configs/cohere-transcribe-2.0.toml` | ours |  | 5 | 1 | Cohere Transcribe 2.0 portable component export configuration |
 | `configs/flung-8b.toml` | ours |  | 5 | 1 | FLUNG-8B denoising-trajectory export configuration |
 | `configs/gemma4-12b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
 | `configs/gemma4-31b.toml` | ours |  | 4 | 0 | the export configuration of a published checkpoint |
 | `configs/gemma4-e2b-qat.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
 | `configs/gemma4-e2b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
 | `configs/gemma4-e4b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
+| `configs/gr00t-n1-2b.toml` | ours |  | 2 | 1 | GR00T-N1-2B Spectral-Gram CD export configuration |
+| `configs/gr00t-n15-3b.toml` | ours |  | 2 | 1 | GR00T-N1.5-3B Spectral-Gram CD export configuration |
+| `configs/gr00t-n16-3b.toml` | ours |  | 2 | 1 | GR00T-N1.6-3B Spectral-Gram CD export configuration |
 | `configs/gr00t-n17-3b.toml` | ours |  | 2 | 1 | GR00T-N1.7-3B Spectral-Gram CD export configuration |
 | `configs/inkling-2-mini.toml` | ours |  | 3 | 1 | Inkling-2-Mini recurrent MoE export configuration |
+| `configs/kandinsky-imagesr-2.0.toml` | ours |  | 3 | 1 | Kandinsky-ImageSR-2.0 DiT Spectral-Gram CD export configuration |
+| `configs/lemondecider-4b.toml` | ours |  | 3 | 1 | LemonDecider-4B-preview hybrid decision classifier export configuration |
 | `configs/llama-3.1-8b-cal4x.toml` | ours |  | 6 | 0 | the export configuration of a published checkpoint |
 | `configs/llama-3.1-8b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
 | `configs/ministral3-14b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
@@ -73,13 +80,16 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tensix_bfp/answers.py` | ours |  | 377 | 10 | the answer check (answers.json's items, greedy, against the bf16 model) |
 | `tensix_bfp/bfp.py` | ours |  | 69 | 1 | TT-NN's bfloat8_b and bfloat4_b rounding in torch, written from TT-NN's documented format and compared with stock ttnn's own packing (`tests/test_ttnn_pack.py`) |
 | `tensix_bfp/chronos3.py` | ours |  | 252 | 7 | Chronos-3 checkpoint export, calibration forward pass and synthetic CC0-1.0 series |
+| `tensix_bfp/cohere_transcribe_v2.py` | ours |  | 298 | 7 | Cohere Transcribe 2.0 and 2.0-Nano portable component exporter |
 | `tensix_bfp/data.py` | ours |  | 86 | 4 | downloads the calibration and evaluation texts at run time; no text is shipped |
-| `tensix_bfp/export.py` | ours |  | 572 | 13 | the exporter, using transformers' public API for LLMs and dispatching Chronos-3 to its exporter |
+| `tensix_bfp/export.py` | ours |  | 581 | 13 | the exporter, using transformers' public API for LLMs and dispatching Chronos-3 to its exporter |
 | `tensix_bfp/flung.py` | ours |  | 146 | 7 | FLUNG-8B denoising-trajectory calibration and BFP export |
 | `tensix_bfp/gptq.py` | ours |  | 93 | 1 | GPTQ (Frantar et al., 2022, arXiv:2210.17323), implemented from the paper |
-| `tensix_bfp/gr00t.py` | ours |  | 155 | 5 | GR00T-N1.7-3B Spectral-Gram CD calibration and BFP export |
+| `tensix_bfp/gr00t.py` | ours |  | 169 | 5 | GR00T-N1.7/N1.6/N1.5/N1-2B Spectral-Gram CD calibration and BFP export |
 | `tensix_bfp/inkling2.py` | ours |  | 114 | 4 | Inkling-2 / Varloop NVFP4 and BFP upload-grid export |
+| `tensix_bfp/kandinsky_sr2.py` | ours |  | 61 | 5 | Kandinsky-ImageSR-2.0 DiT Spectral-Gram CD exporter |
 | `tensix_bfp/kl.py` | ours |  | 58 | 2 | mean KL, top-1 and top-5 against the bf16 model; its sequences are cut as llama.cpp's perplexity tool cuts them (the behavior, not its code) |
+| `tensix_bfp/lemondecider.py` | ours |  | 73 | 5 | LemonDecider-4B-preview hybrid decision classifier exporter |
 | `tensix_bfp/ministral3.py` | ours |  | 39 | 3 | Ministral 3's release to a text-only checkpoint |
 | `tensix_bfp/packed.py` | ours |  | 457 | 8 | packed checkpoints in TT-NN's tile byte layout, written to a written spec of our own design, compared with tt-metal v0.81.1's public packer source and stock ttnn (`tests/test_ttnn_pack.py`); holds the one list of declared tensors (`declared_tensors`) that both check tools use, so it still runs alone |
 | `tensix_bfp/qwen3_tts.py` | ours |  | 129 | 6 | Qwen3-TTS talker, code predictor and speech tokenizer export |
@@ -90,14 +100,17 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tests/test_bfp.py` | ours |  | 119 | 4 | adds directed edge vectors frozen from TT-NN 0.81.1 (ties, clamp, subnormal flush, zeros, signs), compared by bit pattern so that a zero's sign counts |
 | `tests/test_cache_paths.py` | ours |  | 40 | 7 | cache confinement, directory creation, and a new cache file for a changed weight, with a stand-in for ttnn |
 | `tests/test_check_tools.py` | ours |  | 232 | 16 | adds the row-order, global-linear and extra-matrix tests |
+| `tests/test_cohere_transcribe_v2.py` | ours |  | 134 | 6 | Cohere Transcribe 2.0 / 2.0-Nano portable component exporter tests |
 | `tests/test_data.py` | ours |  | 20 | 1 |  |
 | `tests/test_declared_sections.py` | ours |  | 164 | 4 | every declared section is packed and run through `packed.verify` and `tools/verify_grid.py`, conflicting formats and qkv_row_order exports are refused |
 | `tests/test_export_tiny.py` | ours |  | 352 | 13 |  |
 | `tests/test_flung.py` | ours |  | 75 | 4 | FLUNG-8B exporter, grid parity, and config tests |
 | `tests/test_gptq.py` | ours |  | 39 | 4 |  |
-| `tests/test_gr00t.py` | ours |  | 73 | 5 | GR00T-N1.7-3B exporter, Spectral-Gram CD, and verify_grid tests |
+| `tests/test_gr00t.py` | ours |  | 98 | 5 | GR00T-N1.7-3B exporter, Spectral-Gram CD, and verify_grid tests |
 | `tests/test_head_rounding.py` | ours |  | 114 | 7 | the LM head goes through the routine its format and the options name, on its grid, and unchanged for --method gptq --bfp8 rtn |
 | `tests/test_inkling2.py` | ours |  | 61 | 3 | Inkling-2 / Varloop exporter and export.json schema tests |
+| `tests/test_kandinsky_sr2.py` | ours |  | 52 | 5 | Kandinsky-ImageSR-2.0 DiT exporter and grid tests |
+| `tests/test_lemondecider.py` | ours |  | 56 | 5 | LemonDecider-4B-preview exporter, visual strip, and GDN gate BFP8 tests |
 | `tests/test_origins.py` | ours |  | 20 | 4 | every tracked file is listed in ORIGINS.md exactly once |
 | `tests/test_packed.py` | ours |  | 269 | 16 |  |
 | `tests/test_qwen4_export.py` | ours |  | 140 | 7 | Qwen4 MoE exporter, INT2-b32 PLE packing, and grid tests |

@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Xylolabs
+[model]
+name = "Cohere-Transcribe-2.0-Nano"
+family = "cohere_transcribe_v2"
+upstream = "CohereLabs/cohere-transcribe-2.0-nano"
+
+[quant]
+variants = ["bfp8", "ff4"]
+buckets = [32, 64, 96, 128, 160, 192, 224, 256, 384]

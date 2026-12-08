@@ -74,9 +74,12 @@ For tt-metal older than v0.83, `soc_descriptor.yaml` must sit beside the simulat
 | `whisper` | Whisper (speech recognition) | `whisper-large-v3`, `whisper-large-v3-turbo` |
 | `qwen3_tts` | Qwen3-TTS 12 Hz (speech synthesis) | `qwen3-tts-12hz-0.6b-customvoice`, `qwen3-tts-12hz-1.7b-customvoice`, `qwen3-tts-12hz-1.7b-voicedesign`, `qwen3-tts-12hz-0.6b-base`, `qwen3-tts-12hz-1.7b-base` |
 | `qwen4_moe` | Qwen4 MoE (mHC, PLE, sigmoid GDN, routed and shared experts) | `qwen4-35b-a3b` |
-| `gr00t` | NVIDIA GR00T-N1.7-3B (vision-language-action policy) | `gr00t-n17-3b` |
+| `gr00t` | NVIDIA GR00T-N1.7-3B, N1.6-3B, N1.5-3B, and N1-2B (VLA policies) | `gr00t-n17-3b`, `gr00t-n16-3b`, `gr00t-n15-3b`, `gr00t-n1-2b` |
 | `flung` | FLUNG-8B (flow-matching Text-DiT) | `flung-8b` |
 | `inkling2_loop` | Inkling-2-Mini and TML-d24-varloop (recurrent MoE) | `inkling-2-mini`, `tml-d24-varloop` |
+| `cohere_transcribe_v2` | Cohere Transcribe 2.0 and 2.0-Nano (Conformer ASR + alignment) | `cohere-transcribe-2.0`, `cohere-transcribe-2.0-nano` |
+| `kandinsky_sr2` | Kandinsky-ImageSR-2.0 (1-step super-resolution DiT) | `kandinsky-imagesr-2.0` |
+| `lemondecider` | LemonDecider-4B-preview (hybrid GDN + bidirectional attention classifier) | `lemondecider-4b` |
 
 ## Usage
 

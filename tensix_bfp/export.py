@@ -1130,6 +1130,18 @@ def export(
         from .inkling2 import export_inkling2
 
         return export_inkling2(cfg, model_dir, out_dir, spec, device)
+    if cfg["model"]["family"] == "cohere_transcribe_v2":
+        from .cohere_transcribe_v2 import export_cohere_transcribe_v2
+
+        return export_cohere_transcribe_v2(cfg, model_dir, out_dir, spec, device)
+    if cfg["model"]["family"] == "kandinsky_sr2":
+        from .kandinsky_sr2 import export_kandinsky_sr2
+
+        return export_kandinsky_sr2(cfg, model_dir, out_dir, spec, device)
+    if cfg["model"]["family"] == "lemondecider":
+        from .lemondecider import export_lemondecider
+
+        return export_lemondecider(cfg, model_dir, out_dir, spec, device)
     torch.set_grad_enabled(False)
     set_tf32(device, tf32)
     torch.set_default_device(device)

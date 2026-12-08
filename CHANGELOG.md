@@ -2,10 +2,19 @@
 
 ## Unreleased
 ### Added
+- Cohere Transcribe 2.0 and 2.0-Nano (`cohere_transcribe_v2`) portable component exporter and configs
+  (`configs/cohere-transcribe-2.0.toml`, `configs/cohere-transcribe-2.0-nano.toml`) keeping x8 subsampling
+  matrices in native BF16 while packing encoder/decoder weights onto exact BFP8 / FF4 grids, folding BatchNorm
+  and Macaron residual scales, permuting Q/K for pairwise RoPE, and emitting static frame-bucket constants and
+  optional CTC / word-boundary alignment heads.
+- GR00T-N1.6-3B, GR00T-N1.5-3B, and GR00T-N1-2B (`gr00t`) Spectral-Gram CD configs (`configs/gr00t-n16-3b.toml`,
+  `configs/gr00t-n15-3b.toml`, `configs/gr00t-n1-2b.toml`) alongside GR00T-N1.7-3B (`configs/gr00t-n17-3b.toml`).
+- Kandinsky-ImageSR-2.0 (`kandinsky_sr2`) DiT Spectral-Gram CD exporter and `configs/kandinsky-imagesr-2.0.toml`.
+- LemonDecider-4B-preview (`lemondecider`) exporter and `configs/lemondecider-4b.toml` stripping unused
+  `backbone.visual.*` tensors, keeping `readout.weight` and norms in native BF16/FP32, and preserving GDN
+  `in_proj_a`/`in_proj_b` in BFP8 for the `bfp4` variant.
 - Qwen4 MoE (`qwen4_moe`) exporter and `configs/qwen4-35b-a3b.toml` with routed/shared expert quantization,
   `--ple-format` (`bfp4`, `int2_b32_sym`, `bf16`), and INT2-b32 symmetric PLE sidecar packing.
-- GR00T-N1.7-3B (`gr00t`) exporter and `configs/gr00t-n17-3b.toml` using Spectral-Gram coordinate descent across
-  vision, language, and DiT projections.
 - FLUNG-8B (`flung`) exporter and `configs/flung-8b.toml` using denoising-trajectory Hessian calibration and
   block-16 shared-exponent search with Jacobi coordinate descent, including the `p2_pareto` hybrid precision
   variant (BFP8 attention, modulation, conditioning, and sensitive-layer MLPs `{0, 1, 4, 31, 32, 33}` with

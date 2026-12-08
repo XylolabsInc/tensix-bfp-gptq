@@ -171,3 +171,63 @@ def test_export_gr00t_tiny_and_verify_grid(tmp_path, variant):
     )
     assert check.returncode == 0, check.stdout + check.stderr
     assert "6 matrices checked, 0 off the grid" in check.stdout
+
+
+@pytest.mark.parametrize(
+    "cfg_name,model_type,bb_prefix,extra_keys",
+    [
+        (
+            "gr00t-n16-3b.toml",
+            "Gr00tN1d6",
+            "backbone.model.",
+            ["backbone.model.mlp1.1.weight", "backbone.model.mlp1.3.weight"],
+        ),
+        (
+            "gr00t-n15-3b.toml",
+            "Gr00tN1d5",
+            "backbone.eagle_model.",
+            [
+                "backbone.eagle_model.mlp1.0.weight",
+                "action_head.vl_self_attention.transformer_blocks.0.attn1.to_q.weight",
+            ],
+        ),
+        (
+            "gr00t-n1-2b.toml",
+            "GR00T_N1",
+            "backbone.model.",
+            ["backbone.model.mlp1.1.weight", "backbone.linear.weight"],
+        ),
+    ],
+)
+def test_export_gr00t_eagle_variants(tmp_path, cfg_name, model_type, bb_prefix, extra_keys):
+    src = tmp_path / f"src_{model_type}"
+    src.mkdir()
+    (src / "config.json").write_text(json.dumps({"model_type": model_type}))
+    gen = torch.Generator().manual_seed(19)
+
+    def r(*s):
+        return torch.randn(s, generator=gen, dtype=torch.bfloat16)
+
+    tensors = {
+        f"{bb_prefix}vision_model.vision_model.encoder.layers.0.self_attn.q_proj.weight": r(32, 32),
+        f"{bb_prefix}vision_model.vision_model.encoder.layers.0.mlp.fc1.weight": r(64, 32),
+        f"{bb_prefix}language_model.model.layers.0.self_attn.q_proj.weight": r(32, 32),
+        f"{bb_prefix}language_model.model.layers.0.mlp.down_proj.weight": r(32, 32),
+        "action_head.model.transformer_blocks.0.attn1.to_q.weight": r(48, 32),
+        "action_head.model.transformer_blocks.0.norm1.linear.weight": r(64, 32),
+    }
+    for k in extra_keys:
+        tensors[k] = r(32, 32)
+    save_file(tensors, str(src / "model.safetensors"))
+    out = tmp_path / f"out_{model_type}"
+    cfg = E.load_config(ROOT / "configs" / cfg_name)
+    cfg["quant"]["sweeps"] = 2
+    E.export(cfg, src, out, "bfp8", device="cpu")
+
+    man = json.loads((out / "quant4.json").read_text())
+    assert man["quantized_tensors"] == 5 + len(extra_keys)
+    assert "0" in man["layers"]
+    saved = load_file(str(out / "model.safetensors"))
+    for name in man["formats"]:
+        assert on_grid(saved[name], "bfp8")
+    assert (out / "MANIFEST").is_file()

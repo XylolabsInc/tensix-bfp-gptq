@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Xylolabs
+[model]
+name = "Kandinsky-ImageSR-2.0"
+family = "kandinsky_sr2"
+upstream = "kandinskylab/Kandinsky-ImageSR-2.0"
+
+[quant]
+variants = ["bfp8", "bfp4"]
+shifts = [-2, -1, 0, 1]
+sweeps = 4
+damp = 0.01

@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Xylolabs
-"""GR00T-N1.7-3B (Gr00tN1d7) calibration and export across all four transformer subsystems.
+"""GR00T-N1.7-3B, GR00T-N1.6-3B, GR00T-N1.5-3B, and GR00T-N1-2B calibration and BFP export.
 
-Identifies the 432 2D transformer linear matrices (vision encoder 104, 16-layer LM backbone 112,
-4-layer VL self-attention 24, 32-layer AlternateVLDiT 192), calibrates them onto exact block-16
-shared-exponent bfloat8_b or bfloat4_b grids using shared-exponent shift search and Spectral-Gram
-Coordinate Descent with strict per-block monotonic acceptance against RTN, and writes sharded
-safetensors, model.safetensors.index.json, quant4.json, quant_report.json and MANIFEST.
+Identifies all quantized 2D transformer linear matrices across the vision encoder, language
+backbone, optional VL self-attention bridge, and flow-matching DiT action head, calibrates them
+onto exact block-16 shared-exponent bfloat8_b or bfloat4_b grids using shared-exponent shift
+search and Spectral-Gram Coordinate Descent with strict per-block monotonic acceptance against
+RTN, and writes sharded safetensors, model.safetensors.index.json, quant4.json, quant_report.json
+and MANIFEST.
 """
 
 import hashlib
@@ -27,6 +28,8 @@ LANGUAGE_PREFIX = "backbone.model.model.language_model."
 VL_SA_PREFIX = "action_head.vl_self_attention.transformer_blocks."
 DIT_PREFIX = "action_head.model.transformer_blocks."
 
+GR00T_ARCHES = ("n1.7-3b", "n1.6-3b", "n1.5-3b", "n1-2b")
+
 _PATTERNS = (
     (
         "vision_encoder",
@@ -38,13 +41,28 @@ _PATTERNS = (
         ),
     ),
     (
+        "vision_encoder",
+        re.compile(
+            r"^backbone\.(?:model|eagle_model)\.(?:"
+            r"vision_model\.vision_model\.encoder\.layers\.\d+\.(?:"
+            r"self_attn\.(?:[qkv]_proj|out_proj)|mlp\.fc[12]"
+            r")|"
+            r"mlp1\.[013]"
+            r")\.weight$"
+        ),
+    ),
+    (
         "language_backbone",
         re.compile(
-            r"^backbone\.model\.model\.language_model\.layers\.\d+\.(?:"
+            r"^backbone\.(?:model\.model|model|eagle_model)\.language_model\.(?:model\.)?layers\.\d+\.(?:"
             r"self_attn\.[qkvo]_proj|"
             r"mlp\.(?:gate|up|down)_proj"
             r")\.weight$"
         ),
+    ),
+    (
+        "language_backbone",
+        re.compile(r"^backbone\.linear\.weight$"),
     ),
     (
         "vl_self_attention",
@@ -64,6 +82,10 @@ _PATTERNS = (
             r")\.weight$"
         ),
     ),
+)
+
+_LANG_LAYER_RE = re.compile(
+    r"^backbone\.(?:model\.model|model|eagle_model)\.language_model\.(?:model\.)?layers\.(\d+)\.(.+)\.weight$"
 )
 
 SUBSYSTEMS = ("vision_encoder", "language_backbone", "vl_self_attention", "dit_action_head")
@@ -245,15 +267,31 @@ def _write_manifest_file(out_dir):
     (out_dir / "MANIFEST").write_text("\n".join(lines) + "\n")
 
 
+_ARCH_MODEL_TYPES = {
+    "n1.7-3b": ("Gr00tN1d7",),
+    "n1.6-3b": ("Gr00tN1d6", "gr00t_n1_6", "gr00t_eagle"),
+    "n1.5-3b": ("Gr00tN1d5", "gr00t_n1_5", "gr00t_eagle"),
+    "n1-2b": ("GR00T_N1", "Gr00tN1", "gr00t_n1", "gr00t_eagle"),
+}
+
+
 def export_gr00t(cfg, model_dir, out_dir, variant, device="cpu"):
-    """Calibrate and export a Gr00tN1d7 checkpoint into bfp8 or bfp4 with quant4.json and report."""
+    """Calibrate and export a GR00T checkpoint (N1.7/N1.6/N1.5/N1-2B) into bfp8 or bfp4."""
+    arch = cfg.get("model", {}).get("arch", "n1.7-3b")
+    if arch not in _ARCH_MODEL_TYPES:
+        raise ValueError(f"Unsupported GR00T arch {arch!r}; expected one of {GR00T_ARCHES}")
     if variant not in ("bfp8", "bfp4"):
-        raise ValueError(f"GR00T-N1.7-3B variants are bfp8 and bfp4, got {variant!r}")
+        raise ValueError(f"{cfg['model']['name']} variants are bfp8 and bfp4, got {variant!r}")
     src = Path(model_dir)
     config = json.loads((src / "config.json").read_text())
-    if config.get("model_type") != "Gr00tN1d7":
+    expected_types = _ARCH_MODEL_TYPES[arch]
+    if config.get("model_type") not in expected_types:
+        if len(expected_types) == 1:
+            raise ValueError(
+                f"{src}: expected model_type={expected_types[0]!r}, got {config.get('model_type')!r}"
+            )
         raise ValueError(
-            f"{src}: expected model_type='Gr00tN1d7', got {config.get('model_type')!r}"
+            f"{src}: expected model_type in {expected_types}, got {config.get('model_type')!r}"
         )
     out = Path(out_dir)
     if out.exists() and any(out.iterdir()):
@@ -290,11 +328,9 @@ def export_gr00t(cfg, model_dir, out_dir, variant, device="cpu"):
                     per_sub[sub].append(metrics)
                     all_records.append(metrics)
                     all_formats[name] = "bfloat4_b" if variant == "bfp4" else "bfloat8_b"
-                    if sub == "language_backbone":
-                        rest = name.removeprefix(LANGUAGE_PREFIX + "layers.").removesuffix(
-                            ".weight"
-                        )
-                        layer_id, proj = rest.split(".", 1)
+                    lang_m = _LANG_LAYER_RE.match(name)
+                    if sub == "language_backbone" and lang_m is not None:
+                        layer_id, proj = lang_m.group(1), lang_m.group(2)
                         layers_manifest.setdefault(layer_id, {})[proj] = {
                             "format": variant,
                             "online": False,
@@ -309,6 +345,7 @@ def export_gr00t(cfg, model_dir, out_dir, variant, device="cpu"):
     wall_s = round(time.monotonic() - t0, 2)
     manifest = {
         "model": cfg["model"]["name"],
+        "arch": arch,
         "variant": variant,
         "lm_head": "bf16",
         "layers": layers_manifest,
