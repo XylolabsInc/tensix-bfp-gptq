@@ -25,9 +25,9 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 |---|---|---|---|---|---|
 | `.gitignore` | ours |  | 0 | 0 | ignore patterns |
 | `AGENTS.md` | ours |  | 40 | 0 | instructions for coding agents |
-| `CHANGELOG.md` | ours |  | 100 | 0 | documentation |
+| `CHANGELOG.md` | ours |  | 102 | 0 | documentation |
 | `CLAUDE.md` | ours |  | 0 | 0 | symbolic link to AGENTS.md |
-| `README.md` | ours |  | 151 | 0 | documentation |
+| `README.md` | ours |  | 152 | 0 | documentation |
 | `assets/xylolabs-lockup-dark.svg` | ours |  | 1 | 0 | Xylolabs' logo, hand-written SVG; no generator script |
 | `assets/xylolabs-lockup.svg` | ours |  | 1 | 0 | Xylolabs' logo, hand-written SVG; no generator script |
 | `configs/arete-27b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
@@ -48,6 +48,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `configs/gr00t-n15-3b.toml` | ours |  | 2 | 1 | GR00T-N1.5-3B Spectral-Gram CD export configuration |
 | `configs/gr00t-n16-3b.toml` | ours |  | 2 | 1 | GR00T-N1.6-3B Spectral-Gram CD export configuration |
 | `configs/gr00t-n17-3b.toml` | ours |  | 2 | 1 | GR00T-N1.7-3B Spectral-Gram CD export configuration |
+| `configs/granite-embedding-748m-vision-r2.toml` | ours |  | 3 | 1 | Granite-Embedding-748M-Vision-R2 Spectral-Gram CD export configuration |
 | `configs/inkling-2-mini.toml` | ours |  | 3 | 1 | Inkling-2-Mini recurrent MoE export configuration |
 | `configs/kandinsky-imagesr-2.0.toml` | ours |  | 3 | 1 | Kandinsky-ImageSR-2.0 DiT Spectral-Gram CD export configuration |
 | `configs/lemondecider-4b.toml` | ours |  | 3 | 1 | LemonDecider-4B-preview hybrid decision classifier export configuration |
@@ -84,10 +85,11 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tensix_bfp/chronos3.py` | ours |  | 252 | 7 | Chronos-3 checkpoint export, calibration forward pass and synthetic CC0-1.0 series |
 | `tensix_bfp/cohere_transcribe_v2.py` | ours |  | 298 | 7 | Cohere Transcribe 2.0 and 2.0-Nano portable component exporter |
 | `tensix_bfp/data.py` | ours |  | 86 | 4 | downloads the calibration and evaluation texts at run time; no text is shipped |
-| `tensix_bfp/export.py` | ours |  | 653 | 15 | the exporter, using transformers' public API for LLMs and dispatching Chronos-3 to its exporter |
+| `tensix_bfp/export.py` | ours |  | 656 | 15 | the exporter, using transformers' public API for LLMs and dispatching Chronos-3 to its exporter |
 | `tensix_bfp/flung.py` | ours |  | 146 | 7 | FLUNG-8B denoising-trajectory calibration and BFP export |
 | `tensix_bfp/gptq.py` | ours |  | 93 | 1 | GPTQ (Frantar et al., 2022, arXiv:2210.17323), implemented from the paper |
 | `tensix_bfp/gr00t.py` | ours |  | 169 | 5 | GR00T-N1.7/N1.6/N1.5/N1-2B Spectral-Gram CD calibration and BFP export |
+| `tensix_bfp/granite_vision.py` | ours |  | 81 | 4 | Granite-Embedding-748M-Vision-R2 text, vision and Q-Former Spectral-Gram CD exporter |
 | `tensix_bfp/inkling2.py` | ours |  | 114 | 4 | Inkling-2 / Varloop NVFP4 and BFP upload-grid export |
 | `tensix_bfp/kandinsky_sr2.py` | ours |  | 61 | 5 | Kandinsky-ImageSR-2.0 DiT Spectral-Gram CD exporter |
 | `tensix_bfp/kl.py` | ours |  | 58 | 2 | mean KL, top-1 and top-5 against the bf16 model; its sequences are cut as llama.cpp's perplexity tool cuts them (the behavior, not its code) |
@@ -109,6 +111,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tests/test_flung.py` | ours |  | 75 | 4 | FLUNG-8B exporter, grid parity, and config tests |
 | `tests/test_gptq.py` | ours |  | 39 | 4 |  |
 | `tests/test_gr00t.py` | ours |  | 98 | 5 | GR00T-N1.7-3B exporter, Spectral-Gram CD, and verify_grid tests |
+| `tests/test_granite_vision.py` | ours |  | 60 | 6 | Granite-Embedding-748M-Vision-R2 exporter and grid tests |
 | `tests/test_head_rounding.py` | ours |  | 114 | 7 | the LM head goes through the routine its format and the options name, on its grid, and unchanged for --method gptq --bfp8 rtn |
 | `tests/test_inkling2.py` | ours |  | 61 | 3 | Inkling-2 / Varloop exporter and export.json schema tests |
 | `tests/test_kandinsky_sr2.py` | ours |  | 52 | 5 | Kandinsky-ImageSR-2.0 DiT exporter and grid tests |
@@ -185,6 +188,9 @@ The Chronos-3 recount in 6 updates the rows it names.
     `tensix_bfp/export.py`, `tensix_bfp/answers.py`, `tests/test_export_tiny.py`, `README.md`, `CHANGELOG.md` and
     `pyproject.toml` were
     counted again on 2026-12-10 against tt-metal v0.81.1; both columns of their rows are current.
+12. **Granite-Embedding-748M-Vision-R2 export, 2026-12-11.** `configs/granite-embedding-748m-vision-r2.toml`,
+    `tensix_bfp/granite_vision.py`, `tests/test_granite_vision.py`, `tensix_bfp/export.py`, `README.md` and `CHANGELOG.md`
+    were counted again on 2026-12-11 against tt-metal v0.81.1; both columns of their rows are current.
 
 ## Third-party model code and configs
 

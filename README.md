@@ -81,6 +81,7 @@ For tt-metal older than v0.83, `soc_descriptor.yaml` must sit beside the simulat
 | `cohere_transcribe_v2` | Cohere Transcribe 2.0 and 2.0-Nano (Conformer ASR + alignment) | `cohere-transcribe-2.0`, `cohere-transcribe-2.0-nano` |
 | `kandinsky_sr2` | Kandinsky-ImageSR-2.0 (1-step super-resolution DiT) | `kandinsky-imagesr-2.0` |
 | `lemondecider` | LemonDecider-4B-preview (hybrid GDN + bidirectional attention classifier) | `lemondecider-4b` |
+| `granite_vision` | Granite-Embedding-748M-Vision-R2 (ModernBERT, SigLIP2 NaFlex and Q-Former embedding model) | `granite-embedding-748m-vision-r2` |
 
 ## Usage
 

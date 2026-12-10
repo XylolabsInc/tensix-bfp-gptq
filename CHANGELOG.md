@@ -2,6 +2,8 @@
 
 ## Unreleased
 ### Added
+- granite-embedding-748m-vision-r2 (`granite_vision`): text encoder, SigLIP2 vision tower and Q-Former export
+  (`configs/granite-embedding-748m-vision-r2.toml`).
 - LFM3-1.7B and the LFM3-Omni-2B text decoder (`lfm3`): BFP8 exports (`configs/lfm3-1.7b.toml`,
   `configs/lfm3-omni-2b-text.toml`) with Omni text-only tensor filtering, the attention gate name alias, Liquid's partial
   RoPE mapped to the proportional rotary type, and a Transformers 5.25.0 minimum for LFM3 export, KL and answer checks. A
