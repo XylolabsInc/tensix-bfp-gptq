@@ -2,6 +2,8 @@
 
 ## Unreleased
 ### Added
+- Maxwell-V1-Flash (`maxwell_moe`): data-free export (`configs/maxwell-v1-flash.toml`) with BFP4 routed experts and BFP8
+  dense weights for a 32 GB card, a BFP8 control, and `[model] layers` for reduced-layer copies.
 - GLM-4.6V-Flash text decoder (`glm4v_text`): the decoder and LM head without the vision tower
   (`configs/glm46v-flash.toml`: BFP4 with BFP8 fused gate/up, GPTQ), a BFP8 control variant, and transformers loading
   through a key mapping.

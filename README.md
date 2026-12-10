@@ -78,6 +78,7 @@ For tt-metal older than v0.83, `soc_descriptor.yaml` must sit beside the simulat
 | `qwen4_moe` | Qwen4 MoE (mHC, PLE, sigmoid GDN, routed and shared experts) | `qwen4-35b-a3b` |
 | `minicpm5_moe` | MiniCPM5 MoE (gated attention; 160 routed experts with a correction bias and a shared expert; BFP8; a BFP4 routed-expert recipe is tested on a tiny checkpoint) | `minicpm5-15b-a2.5b` |
 | `gigachat4` | GigaChat4-37B-A4B and base (BFP4 routed experts with BFP8 projections; Noncommercial License 1.0) | `gigachat4-37b-a4b` |
+| `maxwell_moe` | Maxwell MoE (mHC, sigmoid routing with expert bias, shared expert; data-free rounding, `[model] layers` for a reduced copy) | `maxwell-v1-flash` |
 | `gr00t` | NVIDIA GR00T-N1.7-3B, N1.6-3B, N1.5-3B, and N1-2B (VLA policies) | `gr00t-n17-3b`, `gr00t-n16-3b`, `gr00t-n15-3b`, `gr00t-n1-2b` |
 | `flung` | FLUNG-8B (flow-matching Text-DiT) | `flung-8b` |
 | `inkling2_loop` | Inkling-2-Mini and TML-d24-varloop (recurrent MoE) | `inkling-2-mini`, `tml-d24-varloop` |

@@ -1367,6 +1367,12 @@ def export(
             manifest_format,
             source_revision,
         )
+    if cfg["model"]["family"] == "maxwell_moe":
+        from .maxwell import export_maxwell
+
+        return export_maxwell(
+            cfg, model_dir, out_dir, spec, device, data_dir, method, bfp8, manifest_format
+        )
     if cfg["model"]["family"] == "gr00t":
         from .gr00t import export_gr00t
 

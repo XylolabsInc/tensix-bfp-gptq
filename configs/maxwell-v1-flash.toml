@@ -1,0 +1,14 @@
+# Maxwell-V1-Flash: data-free export (no GPTQ). The routed experts take 33 GB at bfloat8_b, which
+# does not fit a 32 GB card with the rest of the model: the release variant is BFP4 experts; the
+# BFP8 variant is the control used for the per-layer checks on reduced-layer copies.
+# Add `layers = N` under [model] to export only decoder layers 0 .. N-1.
+[model]
+name = "maxwell-v1-flash"
+family = "maxwell_moe"
+source = "maxwell-model/Maxwell-V1-Flash"
+
+[quant]
+variants = [
+  "experts=bfp4,dense=bfp8,lm_head=bfp8",
+  "experts=bfp8,dense=bfp8,lm_head=bfp8",
+]
