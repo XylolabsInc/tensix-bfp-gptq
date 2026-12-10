@@ -38,6 +38,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import torch
+from packaging.version import Version
 
 from . import data as datamod
 from .bfp import EXP_OFFSETS, bfp_search_weight, bfp_weight, parse_fmt, quantize, rel
@@ -302,6 +303,116 @@ def window_mask(t, window, device=None):
     return torch.where((k <= q) & (q - k < window), 0.0, float("-inf"))[None, None]
 
 
+def lfm3_native_config(raw):
+    try:
+        import transformers
+    except ImportError as e:
+        raise ImportError("LFM3 export and evaluation require transformers>=5.25.0") from e
+
+    if Version(transformers.__version__) < Version("5.25.0"):
+        raise ImportError("LFM3 export and evaluation require transformers>=5.25.0")
+
+    text = dict(raw.get("text_config", raw))
+    if text.get("model_type") != "lfm3":
+        raise ValueError("LFM3 requires an lfm3 text config")
+    text["rope_parameters"] = {kind: dict(rope) for kind, rope in text["rope_parameters"].items()}
+    for rope in text["rope_parameters"].values():
+        # Liquid's partial default uses the full-head frequencies and a zero tail.
+        if rope["rope_type"] == "default" and rope.get("partial_rotary_factor", 1.0) != 1:
+            rope["rope_type"] = "proportional"
+    cfg = transformers.Lfm3Config.from_dict(text)
+    cfg._attn_implementation = "sdpa"
+    return cfg
+
+
+def lfm3_native_name(name):
+    return name.replace("self_attn.gate_proj.weight", "self_attn.g_proj.weight")
+
+
+def load_lfm3_weights(module, weights):
+    """Apply the checkpoint gate alias and require every decoder weight."""
+    state = {}
+    for name, value in weights.items():
+        key = lfm3_native_name(name)
+        if key in state:
+            raise ValueError(f"duplicate LFM3 weight aliases for {key}")
+        state[key] = value
+    module.load_state_dict(state, assign=True, strict=True)
+    for name, value in module.state_dict().items():
+        if name.endswith("self_attn.g_proj.weight") and not torch.equal(value, state[name]):
+            raise ValueError(f"LFM3 loaded a different attention gate for {name}")
+
+
+def load_lfm3_text(model_dir, raw, device):
+    """Load a complete native BF16 text decoder from either checkpoint layout."""
+    cfg = lfm3_native_config(raw)
+    from transformers import GenerationConfig, Lfm3ForCausalLM
+    from transformers.models.lfm3.modeling_lfm3 import Lfm3RotaryEmbedding
+
+    omni = raw["model_type"] == "lfm3_omni"
+    checkpoint = Checkpoint(model_dir, "model.language_model." if omni else "model.")
+    with torch.device("meta"):
+        model = Lfm3ForCausalLM(cfg)
+    model.model.rotary_emb = Lfm3RotaryEmbedding(cfg, device=device)
+    names = [
+        name
+        for name in checkpoint.index
+        if not omni or name.startswith(checkpoint.prefix) or name == "lm_head.weight"
+    ]
+    state = {
+        "model." + name[len(checkpoint.prefix) :]
+        if name.startswith(checkpoint.prefix)
+        else name: value.to(device=device, dtype=torch.bfloat16)
+        for name, value in checkpoint._read(names).items()
+    }
+    if cfg.tie_word_embeddings and "model.embed_tokens.weight" in state:
+        embed = state["model.embed_tokens.weight"]
+        head = state.setdefault("lm_head.weight", embed)
+        if head is not embed and not torch.equal(head, embed):
+            raise ValueError("LFM3 has different values for the tied embedding and LM head")
+    load_lfm3_weights(model, state)
+    generation = checkpoint.dir / "generation_config.json"
+    if generation.is_file():
+        model.generation_config = GenerationConfig.from_dict(json.loads(generation.read_text()))
+        model.generation_config.stop_strings = None
+    return model.eval()
+
+
+class Lfm3Family(Family):
+    def config(self, hf_dir):
+        return lfm3_native_config(json.loads((Path(hf_dir) / "config.json").read_text()))
+
+    def layer(self, cfg, i):
+        from transformers.models.lfm3.modeling_lfm3 import Lfm3DecoderLayer
+
+        with torch.device("meta"):
+            return Lfm3DecoderLayer(cfg, i)
+
+    def rotary(self, cfg):
+        from transformers.models.lfm3.modeling_lfm3 import Lfm3RotaryEmbedding
+
+        return Lfm3RotaryEmbedding(cfg)
+
+    def unused(self, cfg, i):
+        return ("self_attn.",) if cfg.layer_types[i] == "conv" else ("conv.",)
+
+    def run_layer(self, m, h, rope, parts=False, ctx=None):
+        a_in = m.operator_norm(h)
+        if m.is_attention_layer:
+            window = m.self_attn.sliding_window
+            t = h.shape[1]
+            mask = window_mask(t, window, h.device) if window and t > window else None
+            a = m.self_attn(a_in, position_embeddings=rope, attention_mask=mask)[0]
+        else:
+            a = m.conv(a_in)
+        a_out = m.post_operator_norm(a)
+        mid = h + a_out
+        f_in = m.ffn_norm(mid)
+        f_out = m.post_ffn_norm(m.feed_forward(f_in))
+        out = mid + f_out
+        return (a_in, a_out, mid, f_in, f_out, out) if parts else out
+
+
 ATTENTION = {
     "self_attn.q_proj": Proj("attn_qkv", "in"),
     "self_attn.k_proj": Proj("attn_qkv", "in"),
@@ -369,6 +480,26 @@ FAMILIES = {
         },
         groups=("gdn_in", "gdn_out", "attn_qkv", "attn_o", "mlp_gate_up", "mlp_down", "lm_head"),
     ),
+    "lfm3": Lfm3Family(
+        "lfm3",
+        "model.",
+        0.0,
+        {
+            **ATTENTION,
+            "self_attn.gate_proj": Proj("attn_gate", "in"),
+            "conv.in_proj": Proj("conv_in", "in"),
+            "conv.out_proj": Proj("conv_out", "conv_out"),
+            "feed_forward.w1": Proj("mlp_gate_up", "mlp"),
+            "feed_forward.w3": Proj("mlp_gate_up", "mlp"),
+            "feed_forward.w2": Proj("mlp_down", "down"),
+        },
+        (*LLAMA_GROUPS, "attn_gate", "conv_in", "conv_out"),
+        in_norm="operator_norm",
+        mlp_norm="ffn_norm",
+        final_norm="embedding_norm",
+        rope_per_type=True,
+        bos_first=True,
+    ),
     # Llama 3.x: the tokenizer starts every input with the begin-of-sequence token
     "llama": Family(
         "llama", "model.", 0.0, {**ATTENTION, **DENSE_MLP}, LLAMA_GROUPS, bos_first=True
@@ -401,7 +532,7 @@ FAMILIES = {
 FAMILIES["gemma4_unified"] = replace(FAMILIES["gemma4"], name="gemma4_unified")
 # variant shorthands: name -> the groups it sets
 SHORTHANDS = {
-    "mix": ("gdn_in", "gdn_out", "attn_qkv", "attn_o"),
+    "mix": ("gdn_in", "gdn_out", "conv_in", "conv_out", "attn_qkv", "attn_o", "attn_gate"),
     "mlp": ("mlp_gate_up", "mlp_down"),
 }
 
@@ -552,7 +683,20 @@ class Model:
         if cfg["model"]["family"] not in FAMILIES:
             raise SystemExit(f"family {cfg['model']['family']!r}: one of {sorted(FAMILIES)}")
         self.fam = FAMILIES[cfg["model"]["family"]]
+        omni = (
+            self.fam.name == "lfm3"
+            and json.loads((Path(hf_dir) / "config.json").read_text()).get("model_type")
+            == "lfm3_omni"
+        )
+        if omni:
+            self.fam = replace(self.fam, prefix="model.language_model.")
         self.ckpt = Checkpoint(hf_dir, self.fam.prefix, self.fam.embed, device)
+        if omni:
+            self.ckpt.index = {
+                k: shard
+                for k, shard in self.ckpt.index.items()
+                if k.startswith(self.fam.prefix) or k == "lm_head.weight"
+            }
         self.hf = self.fam.config(self.ckpt.dir)
         self.rotary = self.fam.rotary(self.hf)
         self.n_layers = cfg["model"].get("layers", self.hf.num_hidden_layers)  # fewer: a test
@@ -737,7 +881,11 @@ class Model:
         """Decoder layer i (float32) from a state dict in text-model names ('layers.i....')."""
         m = self.fam.layer(self.hf, i)
         p = f"layers.{i}."
-        m.load_state_dict({k[len(p) :]: v for k, v in sd.items()}, assign=True, strict=True)
+        state = {k[len(p) :]: v for k, v in sd.items()}
+        if self.fam.name == "lfm3":
+            load_lfm3_weights(m, state)
+        else:
+            m.load_state_dict(state, assign=True, strict=True)
         return m.eval()
 
 
@@ -961,7 +1109,7 @@ def save_head(md, v, d, nw, w, manifest, manifest_format):
         embed_name = f"{md.fam.prefix}{md.fam.embed}.weight"
         if v.of("lm_head") != "bf16":
             t[embed_name] = t[head_name].clone()
-        if head_name == embed_name:
+        if head_name == embed_name and (md.fam.name != "lfm3" or manifest_format == 1):
             t["lm_head.weight"] = t[head_name].clone()
     if manifest_format == 1 and "lm_head.weight" not in t:
         t["lm_head.weight"] = t[head_name].clone()
@@ -1153,6 +1301,8 @@ def export(
     d.mkdir(parents=True, exist_ok=True)
     name = cfg["model"]["name"]
     man = {"layers": {}, "online_signs": None}
+    if md.fam.name == "lfm3" and source_revision is not None:
+        man["source_revision"] = source_revision
     t0 = time.time()
     cal = cctx = None
     if v.gptq:
@@ -1220,7 +1370,7 @@ def main(argv=None):
     ap.add_argument("--device", default="cuda:0" if torch.cuda.is_available() else "cpu")
     ap.add_argument("--data", help="directory of calibration texts or Whisper's pinned WAVs")
     ap.add_argument(
-        "--source-revision", help="Chronos-3's Hugging Face commit if not recorded by the download"
+        "--source-revision", help="Hugging Face source commit for a Chronos-3 or LFM3 export"
     )
     ap.add_argument(
         "--method",

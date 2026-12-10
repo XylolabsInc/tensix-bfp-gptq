@@ -2,6 +2,10 @@
 
 ## Unreleased
 ### Added
+- LFM3-1.7B and the LFM3-Omni-2B text decoder (`lfm3`): BFP8 exports (`configs/lfm3-1.7b.toml`,
+  `configs/lfm3-omni-2b-text.toml`) with Omni text-only tensor filtering, the attention gate name alias, Liquid's partial
+  RoPE mapped to the proportional rotary type, and a Transformers 5.25.0 minimum for LFM3 export, KL and answer checks. A
+  BFP4 recipe follows once a real export passes those checks.
 - Cohere Transcribe 2.0 and 2.0-Nano (`cohere_transcribe_v2`) portable component exporter and configs
   (`configs/cohere-transcribe-2.0.toml`, `configs/cohere-transcribe-2.0-nano.toml`) keeping x8 subsampling
   matrices in native BF16 while packing encoder/decoder weights onto exact BFP8 / FF4 grids, folding BatchNorm

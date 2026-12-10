@@ -412,6 +412,11 @@ def weights_check(sd, model_dir, tok_dir):
     from safetensors import safe_open
 
     d, tok = Path(model_dir), Path(tok_dir)
+    config = d / "config.json"
+    raw = json.loads(config.read_text()) if config.is_file() else {}
+    is_lfm3 = raw.get("model_type") in ("lfm3", "lfm3_omni")
+    if is_lfm3:
+        from .export import lfm3_native_name
     wm, ref = weight_map(d), weight_map(tok)
     by_file = {}
     for k, f in wm.items():
@@ -422,7 +427,8 @@ def weights_check(sd, model_dir, tok_dir):
         with safe_open(str(d / f), framework="pt") as h:
             for k in by_file[f]:
                 to_ref = differ < 3 and k in ref
-                got = None if sd is None else loaded_tensor(k, sd)
+                native = lfm3_native_name(k) if is_lfm3 else k
+                got = None if sd is None else loaded_tensor(native, sd)
                 if sd is not None and got is None:
                     absent.append(k)
                     continue
@@ -605,6 +611,15 @@ def load_hf(model_dir, device):
     """The checkpoint as a transformers model in bf16, refusing any weight left uninitialized."""
     import torch
     import transformers as tf
+
+    config = Path(model_dir) / "config.json"
+    raw = json.loads(config.read_text()) if config.is_file() else {}
+    if raw.get("model_type") in ("lfm3", "lfm3_omni"):
+        from .export import load_lfm3_text
+
+        model = load_lfm3_text(model_dir, raw, device)
+        print(f"answers: {model_dir} loaded as {type(model).__name__}", file=sys.stderr, flush=True)
+        return model, type(model).__name__
 
     errs = []
     for n in ("AutoModelForCausalLM", "AutoModelForImageTextToText"):

@@ -322,6 +322,117 @@ def test_deterministic(setup, tmp_path):
     assert "lm_head_tensor" not in man
 
 
+@pytest.mark.parametrize(
+    "omni,variant",
+    [
+        (False, "all=bfp8"),
+        (True, "all=bfp8"),
+        (False, "all=bfp4,attn_gate=bfp8,lm_head=bf16,gptq"),
+    ],
+)
+def test_lfm3_export(tmp_path, omni, variant):
+    from safetensors.torch import load_file, save_file
+
+    from tensix_bfp import answers, kl
+
+    transformers = pytest.importorskip("transformers")
+    if not hasattr(transformers, "Lfm3ForCausalLM"):
+        pytest.skip("requires Transformers with native LFM3")
+    torch.manual_seed(31)
+    cfg = transformers.Lfm3Config(
+        vocab_size=256,
+        hidden_size=64,
+        intermediate_size=96,
+        num_hidden_layers=3,
+        layer_types=["conv", "full_attention", "sliding_attention"],
+        num_attention_heads=16,
+        num_key_value_heads=2,
+        head_dim=32,
+        sliding_window=8,
+        max_position_embeddings=128,
+        bos_token_id=1,
+        eos_token_id=2,
+        pad_token_id=0,
+    )
+    model = transformers.Lfm3ForCausalLM(cfg).to(torch.bfloat16)
+    raw = cfg.to_dict()
+    raw["rope_parameters"]["full_attention"]["rope_type"] = "default"
+    prefix = "model.language_model." if omni else "model."
+    weights = {
+        prefix + key.removeprefix("model.").replace(".g_proj.", ".gate_proj."): value
+        for key, value in model.state_dict().items()
+        if key != "lm_head.weight"
+    }
+    if omni:
+        weights["model.audio_encoder.extra.weight"] = torch.zeros(32, 32).bfloat16()
+        raw = {"model_type": "lfm3_omni", "text_config": raw, "tie_word_embeddings": True}
+    src = tmp_path / "original"
+    src.mkdir()
+    (src / "config.json").write_text(json.dumps(raw))
+    save_file(weights, src / "model.safetensors")
+    tokenizer_json(src / "tokenizer.json")
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "calib_en.txt").write_text(" ".join(WORDS))
+    params = E.load_config(
+        ROOT / "configs" / ("lfm3-omni-2b-text.toml" if omni else "lfm3-1.7b.toml")
+    )
+    params["calib"].update(texts=["calib_en"], tokens=64, seq=32)
+    out = E.export(params, src, tmp_path / "out", variant, data_dir=data, source_revision="test")
+    manifest = json.loads((out / "quant4.json").read_text())
+    assert manifest["source_revision"] == "test"
+    assert manifest["lm_head_tensor"] == prefix + "embed_tokens.weight"
+    assert manifest["layers"]["1"]["self_attn.gate_proj"]["format"] == "bfp8"
+    assert manifest["layers"]["2"]["feed_forward.w2"]["format"] == (
+        "bfp4" if "gptq" in variant else "bfp8"
+    )
+    assert "self_attn.q_proj" not in manifest["layers"]["0"]
+    assert "conv.in_proj" not in manifest["layers"]["1"]
+    index = json.loads((out / "model.safetensors.index.json").read_text())["weight_map"]
+    assert index.keys() == {key for key in weights if key.startswith(prefix)}
+    conv = prefix + "layers.0.conv.conv.weight"
+    assert torch.equal(load_file(out / index[conv])[conv], weights[conv])
+    for layer, declared in manifest["layers"].items():
+        tensors = load_file(out / f"layers-{int(layer):02d}.safetensors")
+        for proj, rec in declared.items():
+            assert on_grid(tensors[f"{prefix}layers.{layer}.{proj}.weight"], rec["format"])
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "tools/verify_grid.py"), str(out)],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+    base, _ = answers.load_hf(src, "cpu")
+    loaded, _ = answers.load_hf(out, "cpu")
+    for decoder in (base, loaded):
+        rope = decoder.config.rope_parameters["full_attention"]
+        assert rope["rope_type"] == "proportional"
+        freq = decoder.model.rotary_emb.full_attention_inv_freq
+        assert torch.count_nonzero(freq[freq.numel() // 2 :]) == 0
+    gate = prefix + "layers.1.self_attn.gate_proj.weight"
+    assert torch.equal(base.model.layers[1].self_attn.g_proj.weight, weights[gate])
+    assert torch.equal(
+        loaded.model.layers[1].self_attn.g_proj.weight, load_file(out / index[gate])[gate]
+    )
+    checked = answers.weights_check(loaded.state_dict(), out, src)
+    assert checked["not_in_model"] == 0
+    refs = kl.ref_logprobs(src, [[1, 3, 5]], [1], "cpu", tmp_path)
+    ((positions, divergence, *_),) = kl.kl_rows(loaded, [[1, 3, 5]], [1], refs, "cpu")
+    assert positions == 2 and 0 <= divergence < 1
+
+
+def test_lfm3_rejects_old_transformers(tmp_path, monkeypatch):
+    import transformers
+
+    from tensix_bfp import answers
+
+    (tmp_path / "config.json").write_text('{"model_type":"lfm3"}')
+    monkeypatch.setattr(transformers, "__version__", "5.13.0")
+    with pytest.raises(ImportError, match=r"LFM3.*transformers>=5\.25\.0"):
+        answers.load_hf(tmp_path, "cpu")
+
+
 def test_chronos3_fixture():
     groups = C.calibration_rows()
     assert len(groups) == 16
