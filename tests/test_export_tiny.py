@@ -433,6 +433,52 @@ def test_lfm3_rejects_old_transformers(tmp_path, monkeypatch):
         answers.load_hf(tmp_path, "cpu")
 
 
+def test_cli_empty_qwen_variant_exports_bf16(setup, tmp_path):
+    base, data, models = setup
+    cfg = config(base, "qwen3")
+    with cfg.open("a") as file:
+        file.write('variants = ["all=bfp4,gptq"]\n')
+    out = tmp_path / "bf16"
+    args = [
+        "--config",
+        str(cfg),
+        "--model",
+        str(models["qwen3"]),
+        "--out",
+        str(out),
+        "--device",
+        "cpu",
+        "--variant",
+        "",
+        "--data",
+        str(data),
+    ]
+    assert E.main(args) == 0
+    recipe = json.loads((out / "quant4.json").read_text())
+    assert {r["format"] for layer in recipe["layers"].values() for r in layer.values()} == {"bf16"}
+    assert recipe["lm_head"] == "bf16"
+    assert recipe["rounding"] == {"method": "rtn"}
+
+
+@pytest.mark.parametrize(
+    "family, args, variant, device",
+    [
+        ("z-image-turbo", [], "bfp8", "cpu"),
+        ("z-image-turbo", ["--variant", "bfp8"], "bfp8", "cpu"),
+        ("z-image-turbo", ["--variant", "mixed"], "mixed", "cuda:0"),
+        ("z-image-turbo", ["--device", "cuda:0"], "bfp8", "cuda:0"),
+        ("qwen3-0.6b", ["--variant", ""], "", "cuda:0"),
+    ],
+)
+def test_cli_auto_device_respects_family_and_variant(monkeypatch, family, args, variant, device):
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    calls = []
+    monkeypatch.setattr(E, "export", lambda *args, **kwargs: calls.append(args[3:5]))
+    path = ROOT / "configs" / f"{family}.toml"
+    assert E.main(["--config", str(path), "--model", "model", "--out", "out", *args]) == 0
+    assert calls == [(variant, device)]
+
+
 def test_chronos3_fixture():
     groups = C.calibration_rows()
     assert len(groups) == 16
@@ -856,3 +902,501 @@ def test_speech_components(tmp_path, size, voice, fmt):
     next(iter(rec["tensors"].values()))["bf16_sha256"] = "0" * 64
     nested.write_text(json.dumps(rec))
     assert any("bf16_sha256" in msg for msg in packed.verify(compressed)[0])
+
+
+@pytest.fixture
+def tiny_zimage(tmp_path, monkeypatch):
+    from safetensors.torch import save_file
+
+    from tensix_bfp import zimage_reference
+
+    root = tmp_path / "source"
+    rng = torch.Generator(device="cpu").manual_seed(12)
+
+    def rand(*shape):
+        return torch.randn(shape, generator=rng, device="cpu")
+
+    def component(name, config):
+        directory = root / name
+        directory.mkdir(parents=True)
+        filename = "config.json" if name != "scheduler" else "scheduler_config.json"
+        (directory / filename).write_text(json.dumps(config))
+        return directory
+
+    tokenizer = root / "tokenizer"
+    tokenizer.mkdir(parents=True)
+    tokenizer_json(tokenizer / "tokenizer.json")
+    (tokenizer / "tokenizer_config.json").write_text(
+        json.dumps({"chat_template": "{{ messages }}"})
+    )
+    (tokenizer / "vocab.json").write_text("{}")
+    (tokenizer / "merges.txt").write_text("#version: 0.2\n")
+    component(
+        "scheduler",
+        dict(
+            _class_name="FlowMatchEulerDiscreteScheduler",
+            num_train_timesteps=1000,
+            shift=3.0,
+            use_dynamic_shifting=False,
+        ),
+    )
+    text = {"model.embed_tokens.weight": rand(64, 64), "model.norm.weight": rand(64)}
+    for i in range(2):
+        for name, dims in {
+            "self_attn.q_proj": (128, 64),
+            "self_attn.k_proj": (64, 64),
+            "self_attn.v_proj": (64, 64),
+            "self_attn.o_proj": (64, 128),
+            "self_attn.q_norm": (32,),
+            "self_attn.k_norm": (32,),
+            "mlp.gate_proj": (128, 64),
+            "mlp.up_proj": (128, 64),
+            "mlp.down_proj": (64, 128),
+        }.items():
+            text[f"model.layers.{i}.{name}.weight"] = rand(*dims)
+    text = {name: value.bfloat16() for name, value in text.items()}
+    directory = component(
+        "text_encoder", dict(num_hidden_layers=2, head_dim=32, rope_theta=1000000)
+    )
+    save_file(text, directory / "model.safetensors")
+
+    dit = {
+        "x_pad_token": rand(1, 96),
+        "cap_pad_token": rand(1, 96),
+        "all_x_embedder.2-1.weight": rand(96, 64),
+        "all_final_layer.2-1.linear.weight": rand(64, 96),
+        "t_embedder.mlp.0.weight": rand(64, 32),
+        "cap_embedder.1.weight": rand(96, 64),
+    }
+    for stack in ("layers", "noise_refiner", "context_refiner"):
+        for name, dims in {
+            "attention.to_q": (96, 96),
+            "attention.to_k": (96, 96),
+            "attention.to_v": (96, 96),
+            "attention.to_out.0": (96, 96),
+            "attention.norm_q": (32,),
+            "attention.norm_k": (32,),
+            "feed_forward.w1": (256, 96),
+            "feed_forward.w3": (256, 96),
+            "feed_forward.w2": (96, 256),
+        }.items():
+            dit[f"{stack}.0.{name}.weight"] = rand(*dims)
+    directory = component(
+        "transformer",
+        dict(
+            dim=96,
+            n_heads=3,
+            n_layers=1,
+            n_refiner_layers=1,
+            axes_dims=[8, 12, 12],
+            axes_lens=[24, 12, 12],
+            rope_theta=256.0,
+        ),
+    )
+    weight_map = {}
+    for i in range(2):
+        shard = f"diffusion_pytorch_model-{i + 1:05d}-of-00002.safetensors"
+        tensors = dict(list(dit.items())[i::2])
+        save_file(tensors, directory / shard)
+        weight_map.update(dict.fromkeys(tensors, shard))
+    (directory / "diffusion_pytorch_model.safetensors.index.json").write_text(
+        json.dumps({"weight_map": weight_map})
+    )
+    vae = {
+        "encoder.conv_in.weight": rand(8, 3, 3, 3),
+        "decoder.conv_in.weight": rand(8, 16, 3, 3),
+        "decoder.conv_in.bias": rand(8),
+        "decoder.conv_out.weight": rand(3, 8, 3, 3),
+    }
+    directory = component("vae", {"use_quant_conv": False, "use_post_quant_conv": False})
+    save_file(vae, directory / "diffusion_pytorch_model.safetensors")
+    (root / "model_index.json").write_text("{}")
+    pins = {
+        path.relative_to(root).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in root.rglob("*")
+        if path.is_file()
+    }
+    monkeypatch.setattr(zimage_reference, "SOURCE_FILES", pins, raising=False)
+    return root, text, dit, vae
+
+
+def test_zimage_bundle(tiny_zimage, tmp_path, monkeypatch):
+    from safetensors.torch import load_file
+
+    from tensix_bfp import zimage
+
+    src, text, dit, vae = tiny_zimage
+    out = tmp_path / "bfp8"
+    monkeypatch.setattr(zimage, "SHARD_PAYLOAD_LIMIT", 100_000)
+    build = zimage._write_component
+    published = []
+
+    def observe(src, stage, name, *args):
+        assert {p.parent.name for p in out.glob("*/COMPLETE")} == set(published)
+        published.append(name)
+        return build(src, stage, name, *args)
+
+    monkeypatch.setattr(zimage, "_write_component", observe)
+    config = E.load_config(ROOT / "configs/z-image-turbo.toml")
+    assert E.export(config, src, out, "bfp8") == out
+    assert published == ["tokenizer", "scheduler", "text_encoder", "transformer", "vae"]
+    root = json.loads((out / "config.json").read_bytes())
+    assert root["model_type"] == "z_image_turbo"
+    assert root["schema_version"] == 1
+    assert root["source"]["model_revision"] == zimage.REVISION
+    assert len(root["source"]["files_sha256"]) == 64
+    assert root["runner_load_checks"]["qkv_order"]["transformer/layout.json"] == ["q", "k", "v"]
+    assert root["runner_load_checks"]["qk_permutation"]["qk_order"] == zimage.QK_ORDER
+    assert root["precision_recipe"] == "bfp8"
+    assert root["max_text_positions"] == 512
+    assert root["rng_version"] == "philox4x32-10-box-muller-v1"
+    assert root["supported_shapes"] == [{"width": n, "height": n} for n in (256, 1024)]
+    assert root["components"] == {name: name for name in published}
+    manifest = json.loads((out / root["file_manifest"]).read_bytes())
+    assert manifest["schema_version"] == 1
+    assert manifest["files"].keys() == {
+        p.relative_to(out).as_posix() for p in out.glob("*/*") if p.is_file()
+    }
+    for name, receipt in manifest["files"].items():
+        data = (out / name).read_bytes()
+        assert receipt == {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+    for component in published:
+        assert (out / component / "COMPLETE").read_bytes() == b""
+    for name in zimage.TOKENIZER_FILES:
+        assert (out / "tokenizer" / name).read_bytes() == (src / "tokenizer" / name).read_bytes()
+    assert json.loads((out / "scheduler/scheduler_config.json").read_bytes()) == {
+        "_class_name": "FlowMatchEulerDiscreteScheduler",
+        "num_train_timesteps": 1000,
+        "shift": 3.0,
+        "use_dynamic_shifting": False,
+        "schedule_version": "fixed-shift-inclusive-zero-v1",
+    }
+
+    for component, source, count in (("text_encoder", text, 14), ("transformer", dit, 21)):
+        path = out / component
+        quant = json.loads((path / "quant4.json").read_bytes())
+        assert quant["default_format"] == "bf16"
+        assert quant["rounding"] == {"method": "rtn"}
+        declared = dict(packed.declared_tensors(quant, packed.shards(path)))
+        assert len(declared) == count and set(declared.values()) == {"bfp8"}
+        assert packed.verify(path) == ([], count)
+        decoded = packed.load_bf16(path)
+        records = packed.read_manifest(path)["tensors"]
+        assert set(decoded) == set(source)
+        for name, value in source.items():
+            if component == "transformer" and name.split(".", 2)[-1] in zimage.QK_TENSORS:
+                heads = value.shape[0] // 32
+                order = torch.tensor(
+                    [h * 32 + j for h in range(heads) for p in (0, 1) for j in range(p, 32, 2)]
+                )
+                moved = zimage.permute_qk(value, 32)
+                assert torch.equal(
+                    moved[order.argsort()].view(torch.int32), value.view(torch.int32)
+                )
+                value = value[order]
+            if name in declared:
+                assert records[name]["stored_shape"] == list(value.shape)
+                assert records[name]["orientation"] == "transposed"
+                value = E.quantize(value, "bfp8")
+            assert torch.equal(decoded[name].view(torch.int16), value.bfloat16().view(torch.int16))
+
+        index = json.loads((path / packed.INDEX).read_bytes())
+        assert len(set(index["weight_map"].values())) > 1
+        assert index["metadata"]["total_size"] == sum(
+            records[name]["bytes"] if name in records else value.numel() * 2
+            for name, value in source.items()
+        )
+    layout = json.loads((out / "transformer/layout.json").read_bytes())
+    assert layout == {"qkv_order": ["q", "k", "v"], "qk_order": "per_head_even_then_odd"}
+    text_rotary = load_file(out / "text_encoder/rotary.safetensors")
+    for name, fn in (("cos", torch.cos), ("sin", torch.sin)):
+        table = text_rotary[name]
+        assert table.shape == (512, 32) and table.dtype == torch.float32
+        assert torch.equal(table[:, :16], table[:, 16:])
+        assert table[1, 0] == fn(torch.tensor(1.0))
+    dit_rotary = load_file(out / "transformer/rotary.safetensors")
+    for axis, shape in enumerate(((24, 4, 2), (12, 6, 2), (12, 6, 2))):
+        table = dit_rotary[f"axis{axis}"]
+        assert table.shape == shape and table.dtype == torch.float32
+        assert table[0, 0].tolist() == [1, 0]
+    vae_out = out / "vae"
+    layout = json.loads((vae_out / "layout.json").read_bytes())
+    assert layout == {
+        "conv_source_layout": "OIHW",
+        "conv_prepared_layout": "TILE_LAYOUT",
+        "conv_preparer": "ttnn.prepare_conv_weights",
+        "activation_layout": "NHWC",
+    }
+    decoded = load_file(vae_out / "model.safetensors")
+    assert (
+        set(decoded) == set(packed.shards(vae_out)) == {k for k in vae if k.startswith("decoder.")}
+    )
+    assert all(torch.equal(t, vae[k].bfloat16()) for k, t in decoded.items())
+
+
+@pytest.mark.parametrize("file", ["tokenizer/vocab.json", "text_encoder/model.safetensors"])
+def test_zimage_checks_source_pin_before_publish(tiny_zimage, tmp_path, file):
+    from safetensors.torch import load_file, save_file
+
+    src, *_ = tiny_zimage
+    out = tmp_path / "bfp8"
+    config = E.load_config(ROOT / "configs/z-image-turbo.toml")
+    with pytest.raises(ValueError, match="requires GPTQ calibration"):
+        E.export(config, src, out, "mixed")
+    assert not out.exists()
+    path = src / file
+    if path.suffix == ".safetensors":
+        weights = load_file(path)
+        weights["model.norm.weight"] = torch.zeros_like(weights["model.norm.weight"])
+        changed = path.with_suffix(".pending")
+        save_file(weights, changed)
+        changed.replace(path)
+    else:
+        path.write_text('{"ok": 0}')
+    with pytest.raises(ValueError, match="SHA-256 differs from the pinned public revision"):
+        E.export(config, src, out, "bfp8")
+    assert not out.exists()
+
+
+def test_zimage_resume_binds_source_and_verifies_published_files(
+    tiny_zimage, tmp_path, monkeypatch
+):
+    from tensix_bfp import zimage, zimage_reference
+
+    src, *_ = tiny_zimage
+    out = tmp_path / "bfp8"
+    config = E.load_config(ROOT / "configs/z-image-turbo.toml")
+    build = zimage._write_component
+
+    def interrupt(src, stage, name, *args):
+        if name == "transformer":
+            raise RuntimeError("interrupted")
+        return build(src, stage, name, *args)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(zimage, "_write_component", interrupt)
+        with pytest.raises(RuntimeError, match="interrupted"):
+            E.export(config, src, out, "bfp8")
+    assert {p.parent.name for p in out.glob("*/COMPLETE")} == {
+        "tokenizer",
+        "scheduler",
+        "text_encoder",
+    }
+    assert not (out / "transformer").exists()
+    assert not (out / "vae").exists()
+    markers = {marker: marker.stat().st_mtime_ns for marker in out.glob("*/COMPLETE")}
+
+    filename = "tokenizer/vocab.json"
+    original = (src / filename).read_bytes()
+    replacement = b'{"replacement": 0}'
+    (src / filename).write_bytes(replacement)
+    with monkeypatch.context() as patch:
+        # Simulate repinning a different valid source while reusing the same output directory.
+        patch.setitem(
+            zimage_reference.SOURCE_FILES, filename, hashlib.sha256(replacement).hexdigest()
+        )
+        with pytest.raises(FileExistsError, match="receipt differs in source"):
+            E.export(config, src, out, "bfp8")
+    (src / filename).write_bytes(original)
+
+    vocab = out / "tokenizer/vocab.json"
+    vocab.write_text("corrupted")
+    with pytest.raises(ValueError, match="file size or SHA-256 differs"):
+        E.export(config, src, out, "bfp8")
+    vocab.write_bytes((src / "tokenizer/vocab.json").read_bytes())
+    assert E.export(config, src, out, "bfp8") == out
+    assert len(list(out.glob("*/COMPLETE"))) == 5
+    assert all(marker.stat().st_mtime_ns == mtime for marker, mtime in markers.items())
+
+
+def test_zimage_resume_recovers_process_exit_after_manifest_write(tiny_zimage, tmp_path):
+    import fcntl
+
+    from tensix_bfp import zimage, zimage_reference
+
+    src, *_ = tiny_zimage
+    out = tmp_path / "bfp8"
+    cfg = ROOT / "configs/z-image-turbo.toml"
+    script = """
+import json
+import os
+import sys
+from pathlib import Path
+import torch
+from tensix_bfp import export, zimage_reference
+
+config, source, output, pins, threads, interop = sys.argv[1:]
+torch.set_num_threads(int(threads))
+torch.set_num_interop_threads(int(interop))
+zimage_reference.SOURCE_FILES = json.loads(pins)
+rename = Path.rename
+def interrupt(self, target):
+    if target == Path(output) / 'scheduler':
+        os._exit(42)
+    return rename(self, target)
+Path.rename = interrupt
+export.export(export.load_config(config), source, output, 'bfp8')
+"""
+    stopped = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            script,
+            cfg,
+            src,
+            out,
+            json.dumps(zimage_reference.SOURCE_FILES),
+            str(torch.get_num_threads()),
+            str(torch.get_num_interop_threads()),
+        ],
+        check=False,
+    )
+    assert stopped.returncode == 42
+    marker = out / "tokenizer/COMPLETE"
+    mtime = marker.stat().st_mtime_ns
+    assert not (out / "scheduler/COMPLETE").exists()
+    assert "scheduler/COMPLETE" in zimage._read_json(out / zimage.MANIFEST)["files"]
+    assert E.export(E.load_config(cfg), src, out, "bfp8") == out
+    assert marker.stat().st_mtime_ns == mtime
+    assert len(list(out.glob("*/COMPLETE"))) == 5
+    assert not (out / zimage.EXPORT_STAGING).exists()
+    with (out / zimage.EXPORT_LOCK).open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with pytest.raises(BlockingIOError):
+            E.export(E.load_config(cfg), src, out, "bfp8")
+
+
+@pytest.mark.parametrize(
+    "damaged, error",
+    [
+        ("text_encoder/rotary.safetensors", "missing required rotary tables"),
+        ("transformer/rotary.safetensors", "rotary table names, dtypes or shapes differ"),
+        ("transformer/layout.json:qkv_order", "expected qkv_order"),
+        ("transformer/layout.json:qk_order", "expected the per-head Q/K permutation"),
+    ],
+)
+def test_zimage_quantization_preflight_checks_runner_assets(tiny_zimage, tmp_path, damaged, error):
+    from safetensors.torch import save_file
+
+    from tensix_bfp import zimage, zimage_quality
+
+    source, *_ = tiny_zimage
+    output = tmp_path / "bfp8"
+    cfg = E.load_config(ROOT / "configs/z-image-turbo.toml")
+    E.export(cfg, source, output, "bfp8")
+    config = zimage._read_json(output / "config.json")
+    source_sha256 = config["source"]["files_sha256"]
+    zimage_quality.check_bundle(output, "bfp8", {}, None, source_sha256)
+
+    file, _, key = damaged.partition(":")
+    path = output / file
+    manifest_path = output / zimage.MANIFEST
+    manifest = zimage._read_json(manifest_path)
+    if key:
+        layout = zimage._read_json(path)
+        layout[key] = ["k", "q", "v"] if key == "qkv_order" else "adjacent"
+        zimage._write_json(path, layout)
+    elif file.startswith("text_encoder/"):
+        path.unlink()
+    else:
+        save_file({"axis0": torch.zeros(1)}, path)
+    if path.is_file():
+        manifest["files"][file] = zimage._file_record(path)
+    else:
+        del manifest["files"][file]
+    zimage._write_json(manifest_path, manifest)
+    with pytest.raises(ValueError, match=error):
+        zimage_quality.check_bundle(output, "bfp8", {}, None, source_sha256)
+
+
+def test_zimage_mixed_bundle_uses_captured_grams_and_promotions(tiny_zimage, tmp_path, monkeypatch):
+    from tensix_bfp import zimage, zimage_reference
+    from tensix_bfp.zimage_calibration import SCHEMA, Site
+    from tensix_bfp.zimage_quality import check_bundle
+
+    source, text, dit, _ = tiny_zimage
+    output = tmp_path / "mixed"
+    hessians = tmp_path / "capture"
+    hessians.mkdir()
+    config = ROOT / "configs/z-image-turbo.toml"
+    specs, splits = zimage_reference.load_prompt_sets(config)
+    sampling = zimage_reference.calibration_sampling(
+        specs["calibration"], splits["calibration"], False
+    )
+    run = {
+        **sampling,
+        "schema": SCHEMA,
+        "source": zimage_reference.source_receipt(source),
+        "runtime": zimage_reference.runtime_receipt("cpu", "zimage_calibration"),
+    }
+    zimage._write_json(hessians / "run.json", run)
+    fingerprint = zimage_reference.run_fingerprint(run)
+    receipt = {}
+    generator = torch.Generator().manual_seed(10)
+    for component, proj, weights in (
+        ("text_encoder", E.FAMILIES["qwen3"].linears, text),
+        ("transformer", E.ZIMAGE_LINEARS, dit),
+    ):
+        model_config = zimage._read_json(source / component / "config.json")
+        for key, names in zimage.projection_sites(component, model_config, proj).items():
+            width = weights[f"{names[0]}.weight"].shape[1]
+            stats = Site(width, component == "text_encoder", "cpu")
+            stats.add(torch.randn((32, width), generator=generator).bfloat16())
+            path = hessians / f"{key}.safetensors"
+            stats.save(path, fingerprint, len(run["prompts"]))
+            receipt[key] = {
+                "width": width,
+                "rows": stats.rows,
+                "calls": stats.calls,
+                "file": zimage._file_record(path),
+            }
+    zimage._write_json(hessians / "complete.json", {"run_sha256": fingerprint, "sites": receipt})
+    cfg = E.load_config(config)
+    cfg["quant"]["promotions"] = {"transformer.noise_refiner.0": ["mlp_down"]}
+    assert E.export(cfg, source, output, "mixed", hessians=hessians) == output
+    records = packed.read_manifest(output / "transformer")["tensors"]
+    assert records["noise_refiner.0.feed_forward.w2.weight"]["format"] == "bfp8"
+    assert records["context_refiner.0.feed_forward.w2.weight"]["format"] == "bfp4"
+    assert records["layers.0.feed_forward.w1.weight"]["format"] == "bfp4"
+    assert records["layers.0.attention.to_q.weight"]["format"] == "bfp8"
+    assert packed.verify(output / "transformer") == ([], 21)
+    assert packed.verify(output / "text_encoder") == ([], 14)
+    dequant = packed.load_bf16(output / "transformer")
+    name = "layers.0.attention.to_q.weight"
+    expected = E.quantize(zimage.permute_qk(dit[name], 32), "bfp8").bfloat16()
+    assert torch.equal(
+        zimage.undo_qk_permutation(dequant[name], 32), zimage.undo_qk_permutation(expected, 32)
+    )
+    name = "layers.0.feed_forward.w1.weight"
+    assert not torch.equal(dequant[name], E.quantize(dit[name].bfloat16(), "bfp4").bfloat16())
+    assert torch.equal(dequant["x_pad_token"], dit["x_pad_token"].bfloat16())
+    bundle = zimage._read_json(output / "config.json")
+    plan = zimage_reference.calibration_plan(sampling)
+    assert bundle["calibration"]["run_sha256"] == fingerprint
+    assert bundle["calibration"]["plan"] == plan
+    source_sha256 = bundle["source"]["files_sha256"]
+    check_bundle(output, "mixed", cfg["quant"]["promotions"], plan, source_sha256)
+    changed_prompt = {**sampling["prompts"][0], "text": "A replacement prompt."}
+    stale_plans = {
+        "prompt_sha256": "0" * 64,
+        "seeds": [1],
+        "sizes": [1024],
+        "steps": 2,
+        "selected_prompts_sha256": zimage_reference.calibration_plan(
+            {**sampling, "prompts": [changed_prompt, *sampling["prompts"][1:]]}
+        )["selected_prompts_sha256"],
+    }
+    for key, value in stale_plans.items():
+        bad_plan = {**plan, key: value}
+        with pytest.raises(ValueError, match="captured calibration plan differs"):
+            check_bundle(output, "mixed", cfg["quant"]["promotions"], bad_plan, source_sha256)
+
+    runtime = bundle["export_runtime"]
+    monkeypatch.setattr(E, "set_tf32", lambda *_: None)
+    changed_runtime = {**runtime, "backend": {**runtime["backend"], "device": "cuda:0"}}
+    monkeypatch.setattr(zimage_reference, "runtime_receipt", lambda *_: changed_runtime)
+    with pytest.raises(FileExistsError, match="receipt differs in export_runtime"):
+        E.export(cfg, source, output, "mixed", "cuda:0", hessians=hessians)
+    changed_runtime = {**runtime, "implementation_sha256": "0" * 64}
+    with pytest.raises(FileExistsError, match="receipt differs in export_runtime"):
+        E.export(cfg, source, output, "mixed", hessians=hessians)

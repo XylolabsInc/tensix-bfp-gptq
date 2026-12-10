@@ -25,9 +25,9 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 |---|---|---|---|---|---|
 | `.gitignore` | ours |  | 0 | 0 | ignore patterns |
 | `AGENTS.md` | ours |  | 40 | 0 | instructions for coding agents |
-| `CHANGELOG.md` | ours |  | 106 | 0 | documentation |
+| `CHANGELOG.md` | ours |  | 110 | 0 | documentation |
 | `CLAUDE.md` | ours |  | 0 | 0 | symbolic link to AGENTS.md |
-| `README.md` | ours |  | 153 | 0 | documentation |
+| `README.md` | ours |  | 207 | 0 | documentation |
 | `assets/xylolabs-lockup-dark.svg` | ours |  | 1 | 0 | Xylolabs' logo, hand-written SVG; no generator script |
 | `assets/xylolabs-lockup.svg` | ours |  | 1 | 0 | Xylolabs' logo, hand-written SVG; no generator script |
 | `configs/arete-27b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
@@ -78,6 +78,10 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `configs/tml-d24-varloop.toml` | ours |  | 4 | 1 | TML-d24-varloop recurrent MoE export configuration |
 | `configs/whisper-large-v3-turbo.toml` | ours |  | 61 | 1 | Whisper large-v3-turbo export configuration and pinned calibration clips |
 | `configs/whisper-large-v3.toml` | ours |  | 60 | 1 | Whisper large-v3 export configuration and pinned calibration clips |
+| `configs/z-image-turbo-prompts/SHA256SUMS` | ours |  | 2 | 0 | Digests of the frozen Z-Image-Turbo prompt sets |
+| `configs/z-image-turbo-prompts/calibration.jsonl` | ours |  | 128 | 0 | Original English and Chinese calibration prompts |
+| `configs/z-image-turbo-prompts/held_out.jsonl` | ours |  | 64 | 0 | Original English and Chinese held-out prompts |
+| `configs/z-image-turbo.toml` | ours |  | 9 | 1 | Z-Image-Turbo BFP8 and mixed export configuration |
 | `pyproject.toml` | ours |  | 25 | 0 | package metadata |
 | `tensix_bfp/__init__.py` | ours |  | 5 | 1 | package marker |
 | `tensix_bfp/answers.json` | ours |  | 47 | 0 | the answer-check items, written for this repository |
@@ -86,9 +90,9 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tensix_bfp/chronos3.py` | ours |  | 252 | 7 | Chronos-3 checkpoint export, calibration forward pass and synthetic CC0-1.0 series |
 | `tensix_bfp/cohere_transcribe_v2.py` | ours |  | 298 | 7 | Cohere Transcribe 2.0 and 2.0-Nano portable component exporter |
 | `tensix_bfp/data.py` | ours |  | 86 | 4 | downloads the calibration and evaluation texts at run time; no text is shipped |
-| `tensix_bfp/export.py` | ours |  | 659 | 15 | the exporter, using transformers' public API for LLMs and dispatching Chronos-3 to its exporter |
+| `tensix_bfp/export.py` | ours |  | 678 | 15 | the exporter, using transformers' public API for LLMs and dispatching Chronos-3 to its exporter |
 | `tensix_bfp/flung.py` | ours |  | 146 | 7 | FLUNG-8B denoising-trajectory calibration and BFP export |
-| `tensix_bfp/gptq.py` | ours |  | 93 | 1 | GPTQ (Frantar et al., 2022, arXiv:2210.17323), implemented from the paper |
+| `tensix_bfp/gptq.py` | ours |  | 95 | 1 | GPTQ (Frantar et al., 2022, arXiv:2210.17323), implemented from the paper |
 | `tensix_bfp/gr00t.py` | ours |  | 169 | 5 | GR00T-N1.7/N1.6/N1.5/N1-2B Spectral-Gram CD calibration and BFP export |
 | `tensix_bfp/granite_vision.py` | ours |  | 81 | 4 | Granite-Embedding-748M-Vision-R2 text, vision and Q-Former Spectral-Gram CD exporter |
 | `tensix_bfp/inkling2.py` | ours |  | 114 | 4 | Inkling-2 / Varloop NVFP4 and BFP upload-grid export |
@@ -103,13 +107,18 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tensix_bfp/rldx.py` | ours |  | 124 | 3 | RLDX-1.1 GR-1 policy export and packed tile layout |
 | `tensix_bfp/speech_calibration.py` | ours |  | 127 | 6 | Qwen3-TTS calibration through the offline qwen-tts reference |
 | `tensix_bfp/whisper.py` | ours |  | 106 | 3 | Whisper checkpoint export and audio calibration |
+| `tensix_bfp/zimage.py` | ours |  | 300 | 6 | Z-Image-Turbo component exporter using the public checkpoint and Diffusers v0.36.0 layouts |
+| `tensix_bfp/zimage_baseline.py` | ours |  | 278 | 5 | Paired Diffusers baselines and the Q4_K_M gate on the frozen Z-Image-Turbo suite |
+| `tensix_bfp/zimage_calibration.py` | ours |  | 186 | 10 | Resumable Z-Image-Turbo projection Gram capture |
+| `tensix_bfp/zimage_quality.py` | ours |  | 266 | 8 | PyTorch scoring of Z-Image-Turbo quantization against the public BF16 reference |
+| `tensix_bfp/zimage_reference.py` | ours |  | 166 | 9 | Pinned public checkpoint, prompt sets and sampling for the Z-Image-Turbo reference |
 | `tests/test_bfp.py` | ours |  | 119 | 4 | adds directed edge vectors frozen from TT-NN 0.81.1 (ties, clamp, subnormal flush, zeros, signs), compared by bit pattern so that a zero's sign counts |
 | `tests/test_cache_paths.py` | ours |  | 40 | 7 | cache confinement, directory creation, and a new cache file for a changed weight, with a stand-in for ttnn |
 | `tests/test_check_tools.py` | ours |  | 232 | 16 | adds the row-order, global-linear and extra-matrix tests |
 | `tests/test_cohere_transcribe_v2.py` | ours |  | 134 | 6 | Cohere Transcribe 2.0 / 2.0-Nano portable component exporter tests |
 | `tests/test_data.py` | ours |  | 20 | 1 |  |
 | `tests/test_declared_sections.py` | ours |  | 164 | 4 | every declared section is packed and run through `packed.verify` and `tools/verify_grid.py`, conflicting formats and qkv_row_order exports are refused |
-| `tests/test_export_tiny.py` | ours |  | 414 | 16 |  |
+| `tests/test_export_tiny.py` | ours |  | 713 | 23 |  |
 | `tests/test_flung.py` | ours |  | 75 | 4 | FLUNG-8B exporter, grid parity, and config tests |
 | `tests/test_gptq.py` | ours |  | 39 | 4 |  |
 | `tests/test_gr00t.py` | ours |  | 98 | 5 | GR00T-N1.7-3B exporter, Spectral-Gram CD, and verify_grid tests |
@@ -124,6 +133,8 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tests/test_qwen4_export.py` | ours |  | 140 | 7 | Qwen4 MoE exporter, INT2-b32 PLE packing, and grid tests |
 | `tests/test_shard_names.py` | ours |  | 141 | 9 | shard names that leave their directory, and cache-style snapshots |
 | `tests/test_ttnn_pack.py` | ours |  | 150 | 14 | bfp.py and packed.py against stock ttnn's packer; the checker on global linears, extra matrices, conflicting formats and a cache-style snapshot |
+| `tests/test_zimage_baseline.py` | ours |  | 109 | 1 | Host tests for the Z-Image-Turbo baseline scoring |
+| `tests/test_zimage_calibration.py` | ours |  | 130 | 3 | Host tests for Z-Image-Turbo Gram capture, scoring and resume checks |
 | `tools/pack_tensix.py` | ours |  | 84 | 6 | packs a checkpoint with `ttnn.as_tensor` and checks the round trip; applies a declared `qkv_row_order`; checks every declared section through `packed.py`'s `declared_tensors`; names each cache file by the matrix it packs |
 | `tools/row_order.py` | ours |  | 46 | 1 | the `spark-llama` row order of a fused q/k/v projection, written to a written spec of our own design from the public Spark-X2.6-4B config and model code; shared by both check tools |
 | `tools/verify_grid.py` | ours |  | 86 | 5 | checks that every quantized matrix is on its grid; applies a declared `qkv_row_order`; checks every declared section through `packed.py`'s `declared_tensors` |
@@ -197,6 +208,10 @@ The Chronos-3 recount in 6 updates the rows it names.
 13. **NVIDIA-Nemotron-3-Nano-4B export, 2026-12-11.** `configs/nemotron-3-nano-4b.toml`, `tensix_bfp/nemotron_h.py`,
     `tests/test_nemotron_h.py`, `tensix_bfp/export.py`, `README.md` and `CHANGELOG.md` were counted on 2026-12-11
     against tt-metal v0.81.1; both columns of their rows are current.
+14. **Z-Image-Turbo export, 2026-12-11.** `configs/z-image-turbo.toml`, the files in `configs/z-image-turbo-prompts/`,
+    the five `tensix_bfp/zimage*.py` modules, `tests/test_zimage_baseline.py`, `tests/test_zimage_calibration.py`,
+    `tensix_bfp/export.py`, `tensix_bfp/gptq.py`, `tests/test_export_tiny.py`, `README.md` and `CHANGELOG.md` were counted
+    on 2026-12-11 against tt-metal v0.81.1; both columns of their rows are current.
 
 ## Third-party model code and configs
 

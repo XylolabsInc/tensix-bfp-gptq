@@ -42,17 +42,19 @@ class Hessian:
         return (self.h / max(self.n, 1)).float()
 
 
-def gptq_prep(h, act_order=True, damp=0.01):
+def gptq_prep(h, act_order=True, damp=0.01, *, damp_from_original=False):
     """What GPTQ needs from a Hessian, shared by the weights that read the same input: (column
     order or None, the upper Cholesky factor of the damped inverse, the dead columns)."""
     h = h.float().clone()
+    original_mean = torch.mean(torch.diag(h)) if damp_from_original else None
     dead = torch.diag(h) == 0
     h[dead, dead] = 1
     perm = None
     if act_order:
         perm = torch.argsort(torch.diag(h), descending=True)
         h = h[perm][:, perm]
-    h.diagonal().add_(damp * torch.mean(torch.diag(h)))
+    mean = torch.mean(torch.diag(h)) if original_mean is None else original_mean
+    h.diagonal().add_(damp * mean)
     # the upper factor U of H^-1 (U^T U = H^-1) from one Cholesky factorization: for the
     # reversed matrix J H J = L L^T, H^-1 = (J L^-T J)(J L^-1 J), so U = J L^-1 J
     lo = torch.linalg.cholesky(h.flip(0, 1))

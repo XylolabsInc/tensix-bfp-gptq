@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Xylolabs
+[model]
+name = "Z-Image-Turbo"
+family = "z_image_turbo"
+upstream = "Tongyi-MAI/Z-Image-Turbo"
+
+[quant]
+variants = ["bfp8", "mixed"]
+default_variant = "bfp8"
+damp = 0.1
+act_order = true
+exponent_offsets = [-1, 0]
+
+[quant.mixed]
+attn_qkv = "bfp8"
+attn_o = "bfp8"
+mlp_gate_up = "bfp4"
+mlp_down = "bfp4"
+
+[quant.promotions]
+# Fully qualified blocks and MLP groups to promote after calibration, e.g.
+# "text_encoder.model.layers.0" = ["mlp_gate_up"]
+# "transformer.noise_refiner.0" = ["mlp_down"]
+
+[prompts.calibration]
+file = "z-image-turbo-prompts/calibration.jsonl"
+sha256 = "f082b6403bc4aa6b425695b9304883a4b2a3b05a9ed5adaedad550d7f97776ee"
+seeds = [1729, 314159]
+
+[prompts.held_out]
+file = "z-image-turbo-prompts/held_out.jsonl"
+sha256 = "d4d44d666ba7202ef7e24570b4522b5b82f7a3093440cdf1c8b80ccc64539186"
+seeds = [0, 42, 4294967295]

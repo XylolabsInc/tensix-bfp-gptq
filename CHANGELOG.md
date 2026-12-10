@@ -2,6 +2,10 @@
 
 ## Unreleased
 ### Added
+- Z-Image-Turbo (`z_image_turbo`): BFP8 bundle export (`configs/z-image-turbo.toml`) with the tokenizer, scheduler,
+  Qwen3 caption encoder, diffusion transformer and BF16 VAE decoder; a mixed recipe with activation-order GPTQ on the MLP
+  weights from captured Grams (`tensix_bfp.zimage_calibration`); and scoring against the Diffusers BF16 reference and a
+  Q4_K_M baseline (`tensix_bfp.zimage_quality`, `tensix_bfp.zimage_baseline`).
 - NVIDIA-Nemotron-3-Nano-4B (`nemotron_h`): BFP8 export rounded to nearest (`configs/nemotron-3-nano-4b.toml`),
   keeping the vocabulary tables, norms and SSM tensors in BF16; routed-expert checkpoints are refused. The exporter's
   `bfp4` variant (Mamba `in_proj` and MLP `up_proj`/`down_proj` in BFP4 with Spectral-Gram CD) is tested only on a

@@ -83,6 +83,7 @@ For tt-metal older than v0.83, `soc_descriptor.yaml` must sit beside the simulat
 | `lemondecider` | LemonDecider-4B-preview (hybrid GDN + bidirectional attention classifier) | `lemondecider-4b` |
 | `granite_vision` | Granite-Embedding-748M-Vision-R2 (ModernBERT, SigLIP2 NaFlex and Q-Former embedding model) | `granite-embedding-748m-vision-r2` |
 | `nemotron_h` | NVIDIA-Nemotron-3-Nano-4B (dense Nemotron-H: Mamba-2, attention, ReLU-squared MLP) | `nemotron-3-nano-4b` |
+| `z_image_turbo` | Z-Image-Turbo (text-to-image) | `z-image-turbo` |
 
 ## Usage
 
@@ -157,6 +158,73 @@ python -m tensix_bfp.ministral3 Ministral-3-14B-Instruct-2512-BF16 Ministral-3-1
 Chronos-3 takes `--variant bfp4` or `--variant bfp8` and generates its own calibration series for
 BFP4. Pass `--source-revision` with the source checkpoint's Hugging Face commit if the download
 metadata is unavailable.
+
+Use the local `Tongyi-MAI/Z-Image-Turbo` checkpoint at revision `f332072a`.
+
+```sh
+python -m tensix_bfp.export --config configs/z-image-turbo.toml --model Z-Image-Turbo \
+    --out z-image-turbo-bfp8 --device cpu
+```
+
+The bundle includes the tokenizer, fixed-shift scheduler, full Qwen3 backbone, diffusion
+transformer and BF16 VAE decoder. The BFP8 control rounds attention and MLP weights to nearest
+and writes native tile bytes. BFP8 defaults to CPU even on a CUDA host. The exporter verifies the
+pinned source files before publishing and records their digest and the export runtime in the root
+config. When rerun with the same inputs and runtime, it clears abandoned staging files and
+rechecks each published component and its `COMPLETE` marker.
+Check the packed matrices again with `tensix-bfp-packed verify` on the
+`text_encoder` and `transformer` subdirectories.
+
+For the mixed recipe, run from this checkout in a reference environment with
+Diffusers 0.36.0, Transformers 4.57.1, PyTorch, Accelerate and safetensors. Point
+`CLIP` at the local safetensors copy of the pinned OpenAI CLIP checkpoint and processor.
+The prompt files under `configs/z-image-turbo-prompts/` are original captions under this
+repository's Apache-2.0 license. Their SHA-256 digests and seeds are frozen in
+`configs/z-image-turbo.toml`.
+[Public checkpoint](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo/tree/f332072aa78be7aecdf3ee76d5c247082da564a6)
+· [CLIP evaluator](https://huggingface.co/openai/clip-vit-large-patch14/tree/32bd64288804d66eefd0ccbe215aa642df71cc41)
+
+```sh
+CONFIG=configs/z-image-turbo.toml
+python -m tensix_bfp.zimage_calibration --config "$CONFIG" --model "$MODEL" \
+    --out "$OUT/hessians" --device cuda:0
+python -m tensix_bfp.export --config "$CONFIG" --model "$MODEL" \
+    --variant mixed --hessians "$OUT/hessians" --out "$OUT/mixed" --device cuda:0
+python -m tensix_bfp.export --config "$CONFIG" --model "$MODEL" \
+    --variant bfp8 --out "$OUT/bfp8" --device cpu
+python -m tensix_bfp.zimage_quality --config "$CONFIG" --model "$MODEL" \
+    --mixed "$OUT/mixed" --control "$OUT/bfp8" --clip "$CLIP" \
+    --out "$OUT/quality" --device cuda:0
+```
+
+Capture uses the original BF16 projection inputs for the eight positive noise levels.
+Qwen is evaluated once per caption because each size and seed uses the same caption
+encoding. Learned caption pad rows flow through the refiners and joint blocks.
+The capture checkpoints cumulative FP32 Gram triangles and the completed prompt
+prefix per site. The dry run can store caption inputs as exact BF16 factors with their
+original row boundaries. The full profile always accumulates FP32 Grams. Restart capture
+with the same inputs and runtime after an interruption. Use fresh directories for artifacts
+from before the source and runtime receipts were introduced.
+
+The mixed bundle applies activation-order GPTQ to the BF16 MLP weights with
+0.1 times the mean Hessian diagonal and exponent offsets -1 and 0. Attention
+uses BFP8 round-to-nearest. Add calibration-selected MLP promotions to
+`[quant.promotions]` before the held-out run. The scorer checks the mixed bundle's
+calibration prompt digests, ordered IDs, seeds, sizes and steps against the config.
+It decodes the rounded weights into PyTorch and scores both candidates against the
+Diffusers BF16 reference using the same FP32 initial latent. The quality directory
+contains final FP32 latents, RGB in [0,1] before PNG conversion and `report.json` with
+`quantization_passed`, per-size metrics and prompt tails.
+
+Release acceptance requires scoring the native runner's outputs with the saved FP32 initial
+latents. At load, the runner must use `runner_load_checks` in the root config to check the two
+FP32 rotary files against their manifest digests and component shapes. It checks `qkv_order`
+before importing and fusing Q, K and V, and checks the DiT's even-then-odd per-head permutation
+on the declared Q/K projections and norm gains. The tile data already uses that permutation.
+
+For the CPU dry run, use `--device cpu` throughout, add `--dry-run --checkpoint-every 2`
+to capture and `--dry-run` to scoring. This uses 256x256, four calibration prompts and
+two held-out prompts with one seed each. Its report records `quantization_passed` as `null`.
 
 Whisper calibrates on FLEURS dev clips (CC BY 4.0) from tt-metal v0.81.1's Whisper demo: pass that
 demo's `dataset` folder as `--data`; the configs pin each clip's SHA-256. BFP4 is

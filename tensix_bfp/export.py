@@ -424,6 +424,15 @@ DENSE_MLP = {
     "mlp.up_proj": Proj("mlp_gate_up", "mlp"),
     "mlp.down_proj": Proj("mlp_down", "down"),
 }
+ZIMAGE_LINEARS = {
+    "attention.to_q": Proj("attn_qkv", "in"),
+    "attention.to_k": Proj("attn_qkv", "in"),
+    "attention.to_v": Proj("attn_qkv", "in"),
+    "attention.to_out.0": Proj("attn_o", "o"),
+    "feed_forward.w1": Proj("mlp_gate_up", "mlp"),
+    "feed_forward.w3": Proj("mlp_gate_up", "mlp"),
+    "feed_forward.w2": Proj("mlp_down", "down"),
+}
 LLAMA_GROUPS = ("attn_qkv", "attn_o", "mlp_gate_up", "mlp_down", "lm_head")
 
 WHISPER_LINEARS = {
@@ -1185,8 +1194,11 @@ def export(
     processor=None,
     calibrated_decoder=None,
     ple_format=None,
+    hessians=None,
 ):
     """Write the export of variant `spec` of the checkpoint in model_dir to out_dir."""
+    if hessians is not None and cfg["model"]["family"] != "z_image_turbo":
+        raise ValueError("--hessians is only used for Z-Image-Turbo")
     if family_args:
         if cfg["model"]["family"] == "rldx":
             if len(family_args) > 2 or processor is not None:
@@ -1266,6 +1278,23 @@ def export(
         )
     if ple_format is not None:
         raise ValueError("--ple-format is only used for qwen4_moe")
+    if cfg["model"]["family"] == "z_image_turbo":
+        from .zimage import export_zimage
+
+        if method != "exp" or bfp8 != "rtn" or manifest_format != 2 or data_dir is not None:
+            raise ValueError("Z-Image-Turbo uses fixed rounding options and bundle schema v1")
+        set_tf32(device, False)
+        return export_zimage(
+            model_dir,
+            out_dir,
+            spec,
+            device,
+            FAMILIES["qwen3"].linears,
+            ZIMAGE_LINEARS,
+            source_revision=source_revision,
+            hessians=hessians,
+            quant=cfg["quant"],
+        )
     if cfg["model"]["family"] == "gr00t":
         from .gr00t import export_gr00t
 
@@ -1371,14 +1400,16 @@ def main(argv=None):
     ap.add_argument(
         "--calibrated-decoder", help="GR-1 decoder tiles calibrated by rldx_calibrate.py"
     )
-    ap.add_argument("--out", required=True, help="the export's directory (new or empty)")
+    ap.add_argument("--out", required=True, help="the export's directory")
     ap.add_argument(
         "--variant", help="the variant spec (default: the config's only [quant] variant)"
     )
-    ap.add_argument("--device", default="cuda:0" if torch.cuda.is_available() else "cpu")
+    ap.add_argument("--device", help="the export device (auto-detected when omitted)")
     ap.add_argument("--data", help="directory of calibration texts or Whisper's pinned WAVs")
+    ap.add_argument("--hessians", help="completed Z-Image-Turbo calibration capture directory")
     ap.add_argument(
-        "--source-revision", help="Hugging Face source commit for a Chronos-3 or LFM3 export"
+        "--source-revision",
+        help="Hugging Face source commit for a Chronos-3, LFM3 or Z-Image-Turbo export",
     )
     ap.add_argument(
         "--method",
@@ -1413,7 +1444,10 @@ def main(argv=None):
     )
     a = ap.parse_args(argv)
     cfg = load_config(a.config)
+    zimage = cfg.get("model", {}).get("family") == "z_image_turbo"
     spec = a.variant
+    if spec is None and zimage:
+        spec = cfg["quant"].get("default_variant")
     if spec is None:
         vs = cfg["quant"]["variants"]
         if len(vs) != 1:
@@ -1421,12 +1455,16 @@ def main(argv=None):
                 f"{a.config} lists {len(vs)} variants; choose one with --variant: {vs}"
             )
         spec = vs[0]
+    device = a.device
+    if device is None:
+        use_cuda = not (zimage and spec == "bfp8") and torch.cuda.is_available()
+        device = "cuda:0" if use_cuda else "cpu"
     export(
         cfg,
         a.model,
         a.out,
         spec,
-        a.device,
+        device,
         a.data,
         a.method,
         a.bfp8,
@@ -1436,6 +1474,7 @@ def main(argv=None):
         processor=a.processor,
         calibrated_decoder=a.calibrated_decoder,
         ple_format=a.ple_format,
+        hessians=a.hessians,
     )
     return 0
 
