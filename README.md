@@ -82,6 +82,7 @@ For tt-metal older than v0.83, `soc_descriptor.yaml` must sit beside the simulat
 | `kandinsky_sr2` | Kandinsky-ImageSR-2.0 (1-step super-resolution DiT) | `kandinsky-imagesr-2.0` |
 | `lemondecider` | LemonDecider-4B-preview (hybrid GDN + bidirectional attention classifier) | `lemondecider-4b` |
 | `granite_vision` | Granite-Embedding-748M-Vision-R2 (ModernBERT, SigLIP2 NaFlex and Q-Former embedding model) | `granite-embedding-748m-vision-r2` |
+| `nemotron_h` | NVIDIA-Nemotron-3-Nano-4B (dense Nemotron-H: Mamba-2, attention, ReLU-squared MLP) | `nemotron-3-nano-4b` |
 
 ## Usage
 

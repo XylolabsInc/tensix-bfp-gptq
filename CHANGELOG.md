@@ -2,6 +2,10 @@
 
 ## Unreleased
 ### Added
+- NVIDIA-Nemotron-3-Nano-4B (`nemotron_h`): BFP8 export rounded to nearest (`configs/nemotron-3-nano-4b.toml`),
+  keeping the vocabulary tables, norms and SSM tensors in BF16; routed-expert checkpoints are refused. The exporter's
+  `bfp4` variant (Mamba `in_proj` and MLP `up_proj`/`down_proj` in BFP4 with Spectral-Gram CD) is tested only on a
+  tiny checkpoint, so the config lists it once a real export passes the KL and answer checks.
 - granite-embedding-748m-vision-r2 (`granite_vision`): text encoder, SigLIP2 vision tower and Q-Former export
   (`configs/granite-embedding-748m-vision-r2.toml`).
 - LFM3-1.7B and the LFM3-Omni-2B text decoder (`lfm3`): BFP8 exports (`configs/lfm3-1.7b.toml`,

@@ -25,9 +25,9 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 |---|---|---|---|---|---|
 | `.gitignore` | ours |  | 0 | 0 | ignore patterns |
 | `AGENTS.md` | ours |  | 40 | 0 | instructions for coding agents |
-| `CHANGELOG.md` | ours |  | 102 | 0 | documentation |
+| `CHANGELOG.md` | ours |  | 106 | 0 | documentation |
 | `CLAUDE.md` | ours |  | 0 | 0 | symbolic link to AGENTS.md |
-| `README.md` | ours |  | 152 | 0 | documentation |
+| `README.md` | ours |  | 153 | 0 | documentation |
 | `assets/xylolabs-lockup-dark.svg` | ours |  | 1 | 0 | Xylolabs' logo, hand-written SVG; no generator script |
 | `assets/xylolabs-lockup.svg` | ours |  | 1 | 0 | Xylolabs' logo, hand-written SVG; no generator script |
 | `configs/arete-27b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
@@ -57,6 +57,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `configs/llama-3.1-8b-cal4x.toml` | ours |  | 6 | 0 | the export configuration of a published checkpoint |
 | `configs/llama-3.1-8b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
 | `configs/ministral3-14b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
+| `configs/nemotron-3-nano-4b.toml` | ours |  | 3 | 1 | NVIDIA-Nemotron-3-Nano-4B export configuration |
 | `configs/qwen25-7b.toml` | ours |  | 1 | 0 | the export configuration of a published checkpoint |
 | `configs/qwen3-0.6b.toml` | ours |  | 9 | 0 | the export configuration of a published checkpoint |
 | `configs/qwen3-14b.toml` | ours |  | 9 | 0 | the export configuration of a published checkpoint |
@@ -85,7 +86,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tensix_bfp/chronos3.py` | ours |  | 252 | 7 | Chronos-3 checkpoint export, calibration forward pass and synthetic CC0-1.0 series |
 | `tensix_bfp/cohere_transcribe_v2.py` | ours |  | 298 | 7 | Cohere Transcribe 2.0 and 2.0-Nano portable component exporter |
 | `tensix_bfp/data.py` | ours |  | 86 | 4 | downloads the calibration and evaluation texts at run time; no text is shipped |
-| `tensix_bfp/export.py` | ours |  | 656 | 15 | the exporter, using transformers' public API for LLMs and dispatching Chronos-3 to its exporter |
+| `tensix_bfp/export.py` | ours |  | 659 | 15 | the exporter, using transformers' public API for LLMs and dispatching Chronos-3 to its exporter |
 | `tensix_bfp/flung.py` | ours |  | 146 | 7 | FLUNG-8B denoising-trajectory calibration and BFP export |
 | `tensix_bfp/gptq.py` | ours |  | 93 | 1 | GPTQ (Frantar et al., 2022, arXiv:2210.17323), implemented from the paper |
 | `tensix_bfp/gr00t.py` | ours |  | 169 | 5 | GR00T-N1.7/N1.6/N1.5/N1-2B Spectral-Gram CD calibration and BFP export |
@@ -95,6 +96,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tensix_bfp/kl.py` | ours |  | 58 | 2 | mean KL, top-1 and top-5 against the bf16 model; its sequences are cut as llama.cpp's perplexity tool cuts them (the behavior, not its code) |
 | `tensix_bfp/lemondecider.py` | ours |  | 73 | 5 | LemonDecider-4B-preview hybrid decision classifier exporter |
 | `tensix_bfp/ministral3.py` | ours |  | 39 | 3 | Ministral 3's release to a text-only checkpoint |
+| `tensix_bfp/nemotron_h.py` | ours |  | 81 | 4 | NVIDIA-Nemotron-3-Nano-4B (dense Nemotron-H) exporter |
 | `tensix_bfp/packed.py` | ours |  | 457 | 8 | packed checkpoints in TT-NN's tile byte layout, written to a written spec of our own design, compared with tt-metal v0.81.1's public packer source and stock ttnn (`tests/test_ttnn_pack.py`); holds the one list of declared tensors (`declared_tensors`) that both check tools use, so it still runs alone |
 | `tensix_bfp/qwen3_tts.py` | ours |  | 129 | 6 | Qwen3-TTS talker, code predictor and speech tokenizer export |
 | `tensix_bfp/qwen4.py` | ours |  | 367 | 8 | Qwen4 MoE exporter, GPTQ/RTN routing, and INT2-b32 PLE sidecar packing |
@@ -116,6 +118,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tests/test_inkling2.py` | ours |  | 61 | 3 | Inkling-2 / Varloop exporter and export.json schema tests |
 | `tests/test_kandinsky_sr2.py` | ours |  | 52 | 5 | Kandinsky-ImageSR-2.0 DiT exporter and grid tests |
 | `tests/test_lemondecider.py` | ours |  | 56 | 5 | LemonDecider-4B-preview exporter, visual strip, and GDN gate BFP8 tests |
+| `tests/test_nemotron_h.py` | ours |  | 68 | 6 | dense Nemotron-H exporter tests on a tiny synthetic checkpoint |
 | `tests/test_origins.py` | ours |  | 20 | 4 | every tracked file is listed in ORIGINS.md exactly once |
 | `tests/test_packed.py` | ours |  | 269 | 16 |  |
 | `tests/test_qwen4_export.py` | ours |  | 140 | 7 | Qwen4 MoE exporter, INT2-b32 PLE packing, and grid tests |
@@ -191,6 +194,9 @@ The Chronos-3 recount in 6 updates the rows it names.
 12. **Granite-Embedding-748M-Vision-R2 export, 2026-12-11.** `configs/granite-embedding-748m-vision-r2.toml`,
     `tensix_bfp/granite_vision.py`, `tests/test_granite_vision.py`, `tensix_bfp/export.py`, `README.md` and `CHANGELOG.md`
     were counted again on 2026-12-11 against tt-metal v0.81.1; both columns of their rows are current.
+13. **NVIDIA-Nemotron-3-Nano-4B export, 2026-12-11.** `configs/nemotron-3-nano-4b.toml`, `tensix_bfp/nemotron_h.py`,
+    `tests/test_nemotron_h.py`, `tensix_bfp/export.py`, `README.md` and `CHANGELOG.md` were counted on 2026-12-11
+    against tt-metal v0.81.1; both columns of their rows are current.
 
 ## Third-party model code and configs
 

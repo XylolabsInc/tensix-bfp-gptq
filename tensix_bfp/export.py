@@ -1294,6 +1294,10 @@ def export(
         from .granite_vision import export_granite_vision
 
         return export_granite_vision(cfg, model_dir, out_dir, spec, device)
+    if cfg["model"]["family"] == "nemotron_h":
+        from .nemotron_h import export_nemotron_h
+
+        return export_nemotron_h(cfg, model_dir, out_dir, spec, device)
     torch.set_grad_enabled(False)
     set_tf32(device, tf32)
     torch.set_default_device(device)
