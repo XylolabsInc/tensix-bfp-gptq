@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Xylolabs
+[model]
+name = "Ming-Image-0.2-Design"
+family = "ming_image"
+upstream = "inclusionAI/Ming-Image-0.2-Design"
+
+[quant]
+variants = ["bfp8"]
+damp = 0.01
+
+[bundle]
+# Square sizes the runner admits: 256 for checks, 1024 and 2048 from the upstream buckets.
+sides = [256, 1024, 2048]

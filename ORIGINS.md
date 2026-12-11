@@ -25,9 +25,9 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 |---|---|---|---|---|---|
 | `.gitignore` | ours |  | 0 | 0 | ignore patterns |
 | `AGENTS.md` | ours |  | 40 | 0 | instructions for coding agents |
-| `CHANGELOG.md` | ours |  | 123 | 0 | documentation |
+| `CHANGELOG.md` | ours |  | 126 | 0 | documentation |
 | `CLAUDE.md` | ours |  | 0 | 0 | symbolic link to AGENTS.md |
-| `README.md` | ours |  | 217 | 0 | documentation |
+| `README.md` | ours |  | 218 | 0 | documentation |
 | `assets/xylolabs-lockup-dark.svg` | ours |  | 1 | 0 | Xylolabs' logo, hand-written SVG; no generator script |
 | `assets/xylolabs-lockup.svg` | ours |  | 1 | 0 | Xylolabs' logo, hand-written SVG; no generator script |
 | `configs/arete-27b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
@@ -59,6 +59,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `configs/llama-3.1-8b-cal4x.toml` | ours |  | 6 | 0 | the export configuration of a published checkpoint |
 | `configs/llama-3.1-8b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
 | `configs/maxwell-v1-flash.toml` | ours |  | 7 | 0 | Maxwell-V1-Flash export configuration |
+| `configs/ming-image-0.2-design.toml` | ours |  | 4 | 1 | Ming-Image-0.2-Design bundle export configuration |
 | `configs/minicpm5-15b-a2.5b.toml` | ours |  | 2 | 0 | MiniCPM5-15B-A2.5B BFP8 export configuration |
 | `configs/ministral3-14b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
 | `configs/nemotron-3-nano-4b.toml` | ours |  | 3 | 1 | NVIDIA-Nemotron-3-Nano-4B export configuration |
@@ -94,7 +95,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tensix_bfp/chronos3.py` | ours |  | 252 | 7 | Chronos-3 checkpoint export, calibration forward pass and synthetic CC0-1.0 series |
 | `tensix_bfp/cohere_transcribe_v2.py` | ours |  | 298 | 7 | Cohere Transcribe 2.0 and 2.0-Nano portable component exporter |
 | `tensix_bfp/data.py` | ours |  | 86 | 4 | downloads the calibration and evaluation texts at run time; no text is shipped |
-| `tensix_bfp/export.py` | ours |  | 706 | 15 | the exporter, using transformers' public API for LLMs and dispatching Chronos-3 to its exporter |
+| `tensix_bfp/export.py` | ours |  | 709 | 15 | the exporter, using transformers' public API for LLMs and dispatching Chronos-3 to its exporter |
 | `tensix_bfp/flung.py` | ours |  | 146 | 7 | FLUNG-8B denoising-trajectory calibration and BFP export |
 | `tensix_bfp/gigachat4.py` | ours |  | 105 | 5 | GigaChat4 BFP checkpoint export and layerwise calibration |
 | `tensix_bfp/gptq.py` | ours |  | 95 | 1 | GPTQ (Frantar et al., 2022, arXiv:2210.17323), implemented from the paper |
@@ -105,6 +106,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tensix_bfp/kl.py` | ours |  | 58 | 2 | mean KL, top-1 and top-5 against the bf16 model; its sequences are cut as llama.cpp's perplexity tool cuts them (the behavior, not its code) |
 | `tensix_bfp/lemondecider.py` | ours |  | 73 | 5 | LemonDecider-4B-preview hybrid decision classifier exporter |
 | `tensix_bfp/maxwell.py` | ours |  | 123 | 5 | Maxwell MoE data-free exporter and reduced-layer copies |
+| `tensix_bfp/ming_image.py` | ours |  | 254 | 9 | Ming-Image-0.2-Design text-to-image bundle exporter |
 | `tensix_bfp/minicpm5.py` | ours |  | 153 | 5 | MiniCPM5 MoE export: numbered experts, the gated attention's q_proj and layerwise GPTQ calibration |
 | `tensix_bfp/ministral3.py` | ours |  | 39 | 3 | Ministral 3's release to a text-only checkpoint |
 | `tensix_bfp/nemotron_h.py` | ours |  | 81 | 4 | NVIDIA-Nemotron-3-Nano-4B (dense Nemotron-H) exporter |
@@ -135,6 +137,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tests/test_kandinsky_sr2.py` | ours |  | 52 | 5 | Kandinsky-ImageSR-2.0 DiT exporter and grid tests |
 | `tests/test_lemondecider.py` | ours |  | 56 | 5 | LemonDecider-4B-preview exporter, visual strip, and GDN gate BFP8 tests |
 | `tests/test_maxwell_export.py` | ours |  | 101 | 6 | Maxwell MoE exporter grid, manifest and reduction tests |
+| `tests/test_ming_image.py` | ours |  | 146 | 4 | Ming-Image-0.2-Design bundle export on a tiny random checkpoint |
 | `tests/test_nemotron_h.py` | ours |  | 68 | 6 | dense Nemotron-H exporter tests on a tiny synthetic checkpoint |
 | `tests/test_origins.py` | ours |  | 20 | 4 | every tracked file is listed in ORIGINS.md exactly once |
 | `tests/test_packed.py` | ours |  | 269 | 16 |  |
@@ -234,6 +237,9 @@ The Chronos-3 recount in 6 updates the rows it names.
     against tt-metal v0.81.1; both columns of their rows are current.
 19. **GLM-4.6V-Flash early-layer BFP8, 2026-12-12.** `configs/glm46v-flash.toml`, `README.md` and `CHANGELOG.md`
     were counted again on 2026-12-12 against tt-metal v0.81.1; both columns of their rows are current.
+20. **Ming-Image-0.2-Design export, 2026-12-12.** `configs/ming-image-0.2-design.toml`, `tensix_bfp/ming_image.py`,
+    `tests/test_ming_image.py`, `tensix_bfp/export.py`, `README.md` and `CHANGELOG.md` were counted on 2026-12-12 against
+    tt-metal v0.81.1; both columns of their rows are current.
 
 ## Third-party model code and configs
 

@@ -88,6 +88,7 @@ For tt-metal older than v0.83, `soc_descriptor.yaml` must sit beside the simulat
 | `granite_vision` | Granite-Embedding-748M-Vision-R2 (ModernBERT, SigLIP2 NaFlex and Q-Former embedding model) | `granite-embedding-748m-vision-r2` |
 | `nemotron_h` | NVIDIA-Nemotron-3-Nano-4B (dense Nemotron-H: Mamba-2, attention, ReLU-squared MLP) | `nemotron-3-nano-4b` |
 | `z_image_turbo` | Z-Image-Turbo (text-to-image) | `z-image-turbo` |
+| `ming_image` | Ming-Image-0.2-Design (text-to-image bundle: Bailing MoE conditioning, Qwen2 connector, DiT, Qwen-Image VAE) | `ming-image-0.2-design` |
 
 ## Usage
 

@@ -1393,6 +1393,10 @@ def export(
         from .kandinsky_sr2 import export_kandinsky_sr2
 
         return export_kandinsky_sr2(cfg, model_dir, out_dir, spec, device)
+    if cfg["model"]["family"] == "ming_image":
+        from .ming_image import export_ming_image
+
+        return export_ming_image(cfg, model_dir, out_dir, spec, device)
     if cfg["model"]["family"] == "lemondecider":
         from .lemondecider import export_lemondecider
 

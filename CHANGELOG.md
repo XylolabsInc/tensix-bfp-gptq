@@ -2,6 +2,9 @@
 
 ## Unreleased
 ### Added
+- Ming-Image-0.2-Design (`ming_image`): BFP8 bundle export (`configs/ming-image-0.2-design.toml`) with the Bailing MoE
+  conditioner, Qwen2 connector, DiT and Qwen-Image VAE, for square sides 256, 1024 and 2048. The exporter's `mixed`
+  recipe is checked on the host only, so the config lists it once a device run passes.
 - Maxwell-V1-Flash (`maxwell_moe`): data-free export (`configs/maxwell-v1-flash.toml`) with BFP4 routed experts and BFP8
   dense weights for a 32 GB card, a BFP8 control, and `[model] layers` for reduced-layer copies.
 - GLM-4.6V-Flash text decoder (`glm4v_text`): the decoder and LM head without the vision tower
