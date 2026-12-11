@@ -1311,6 +1311,22 @@ def export(
             manifest_format,
             source_revision,
         )
+    if cfg["model"]["family"] == "gigachat4":
+        from .gigachat4 import export_gigachat4
+
+        set_tf32(device, tf32)
+        return export_gigachat4(
+            cfg,
+            model_dir,
+            out_dir,
+            spec,
+            device,
+            data_dir,
+            method,
+            bfp8,
+            manifest_format,
+            source_revision,
+        )
     if cfg["model"]["family"] == "gr00t":
         from .gr00t import export_gr00t
 
@@ -1425,8 +1441,8 @@ def main(argv=None):
     ap.add_argument("--hessians", help="completed Z-Image-Turbo calibration capture directory")
     ap.add_argument(
         "--source-revision",
-        help="Hugging Face source commit for a Chronos-3, LFM3, Z-Image-Turbo or MiniCPM5 MoE "
-        "export",
+        help="Hugging Face source commit for a Chronos-3, LFM3, Z-Image-Turbo, MiniCPM5 MoE or "
+        "GigaChat4 export",
     )
     ap.add_argument(
         "--method",

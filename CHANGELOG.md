@@ -2,6 +2,10 @@
 
 ## Unreleased
 ### Added
+- GigaChat4 (`gigachat4`): GigaChat4-37B-A4B and its base, with BFP4 routed experts rounded to nearest and BFP8 for the
+  other projections (`configs/gigachat4-37b-a4b.toml`), the export behind the runner's full-model check. An all-BFP8
+  control does not fit a 32 GB card, and the GPTQ expert recipe is tested only on a tiny checkpoint. The checkpoint is
+  under the Noncommercial License 1.0, so its exports are for noncommercial use only.
 - MiniCPM5 MoE (`minicpm5_moe`): BFP8 export (`configs/minicpm5-15b-a2.5b.toml`) with numbered experts and the gated
   attention's query split. The exporter's BFP4 routed-expert GPTQ recipe (`all=bfp8,experts=bfp4,gptq`) is tested only
   on a tiny checkpoint, so the config lists it once a real export passes the KL and answer checks.

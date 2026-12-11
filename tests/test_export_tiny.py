@@ -13,14 +13,141 @@ from pathlib import Path
 
 import pytest
 import torch
+from safetensors.torch import save_file
 
 from tensix_bfp import answers, packed, rldx
 from tensix_bfp import chronos3 as C
 from tensix_bfp import export as E
+from tensix_bfp import gigachat4 as G
 from tensix_bfp.bfp import on_grid
+from tensix_bfp.gptq import Hessian
 
 ROOT = Path(__file__).resolve().parents[1]
 WORDS = [f"w{i}" for i in range(200)]
+
+
+@pytest.mark.parametrize("experts", ["bfp8", "bfp4"])
+def test_gigachat4_tiny_export(tmp_path, experts):
+    from safetensors.torch import load_file, save_file
+
+    src = tmp_path / "giga"
+    src.mkdir()
+    (src / "config.json").write_text(
+        json.dumps({"model_type": "gigachat4", "num_hidden_layers": 2})
+    )
+    (src / "tokenizer_config.json").write_text("{}")
+    rng = torch.Generator().manual_seed(12)
+    groups = {
+        "model.layers.0.self_attn.in_proj_qkvz.weight": "bfp8",
+        "model.layers.0.self_attn.out_proj.weight": "bfp8",
+        "model.layers.0.self_attn.in_proj_ba.weight": "bf16",
+        "model.layers.1.self_attn.q_b_proj.weight": "bfp8",
+        "model.layers.1.self_attn.gate_proj.weight": "bfp8",
+        "model.layers.1.self_attn.q_a_layernorm.gate_up_projection.weight": "bf16",
+        "model.layers.1.self_attn.indexer.wq_b.weight": "bf16",
+        "model.layers.1.mlp.gate.weight": "bf16",
+        "model.layers.1.mlp.experts.0.gate_proj.weight": experts,
+        "model.layers.1.mlp.experts.0.down_proj.weight": experts,
+        "model.layers.1.mlp.shared_experts.up_proj.weight": "bfp8",
+        "model.layers.2.eh_proj.weight": "bf16",
+        "model.norm.gate_up_projection.weight": "bf16",
+        "model.embed_tokens.weight": "bf16",
+        "lm_head.weight": "bfp8",
+    }
+    original = {key: torch.randn(32, 32, generator=rng, dtype=torch.bfloat16) for key in groups}
+    original["model.layers.1.mlp.gate.e_score_correction_bias"] = torch.randn(32, generator=rng)
+    save_file(original, src / "model.safetensors")
+    out = tmp_path / "export"
+    cfg = E.load_config(ROOT / "configs/gigachat4-37b-a4b.toml")
+    E.export(cfg, src, out, f"all=bfp8,experts={experts}", source_revision="test-revision")
+    index = json.loads((out / "model.safetensors.index.json").read_text())["weight_map"]
+    manifest = json.loads((out / "quant4.json").read_text())
+    assert index.keys() == original.keys()
+    assert manifest["source_revision"] == "test-revision"
+    assert manifest["lm_head"] == "bfp8"
+    assert manifest["layers"]["1"]["mlp.experts.0.gate_proj"]["format"] == experts
+    assert "mlp.gate" not in manifest["layers"]["1"]
+    for key, weight in original.items():
+        stored = load_file(out / index[key])[key]
+        fmt = groups.get(key, "bf16")
+        if fmt == "bf16":
+            torch.testing.assert_close(stored, weight, atol=0, rtol=0)
+        else:
+            assert on_grid(stored, fmt)
+            assert not torch.equal(stored, weight)
+
+
+def test_gigachat4_gptq_hooks_see_only_rows_sent_to_each_expert():
+    from torch import nn
+
+    class Expert(nn.Module):
+        def __init__(self):
+            super().__init__()
+            for name in G.GLU:
+                setattr(self, name, nn.Linear(2, 2, bias=False))
+
+        def forward(self, x):
+            return self.down_proj(self.gate_proj(x) * self.up_proj(x))
+
+    class RoutedLayer(nn.Module):
+        def __init__(self, *_):
+            super().__init__()
+            self.mlp = nn.Module()
+            self.mlp.experts = nn.ModuleList(Expert() for _ in range(3))
+
+        def forward(self, x, **_):
+            return torch.cat((self.mlp.experts[0](x[:, :1]), self.mlp.experts[1](x[:, 1:])), dim=1)
+
+    layer = RoutedLayer()
+    for param in layer.parameters():
+        param.data.copy_(torch.eye(2))
+    inputs = torch.tensor([[[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]]])
+    cal = object.__new__(G.Calibration)
+    cal.decoder, cal.cfg, cal.device = RoutedLayer, None, "cpu"
+    cal.rotary, cal.hidden = lambda *_: None, [inputs]
+    sites = {G.projection(k.removesuffix(".weight")).site for k in layer.state_dict()}
+    actual = cal.layer(0, layer.state_dict(), sites)
+    for i, x in enumerate((inputs[:, :1], inputs[:, 1:])):
+        for proj, rows in (("gate_proj", x), ("down_proj", x.square())):
+            h = actual[f"mlp.experts.{i}.{proj}"]
+            assert h.n == rows.shape[1]
+            torch.testing.assert_close(h.get(), (rows[0].T @ rows[0]) / h.n)
+    assert not any(k.startswith("mlp.experts.2.") for k in actual)
+
+
+def test_gigachat4_gptq_manifest_marks_each_unvisited_projection(tmp_path, monkeypatch):
+    class Calibration:
+        def __init__(self, *_):
+            pass
+
+        def layer(self, i, raw, sites):
+            assert i == 0
+            assert sites == {
+                f"mlp.experts.{e}.{p}" for e in (0, 1) for p in ("gate_proj", "down_proj")
+            }
+            covered = Hessian(32)
+            covered.add(torch.eye(32))
+            return {site: covered for site in sites if site.startswith("mlp.experts.0.")}
+
+    monkeypatch.setattr(G, "Calibration", Calibration)
+    src, dst = tmp_path / "source", tmp_path / "out"
+    src.mkdir()
+    (src / "config.json").write_text(
+        json.dumps({"model_type": "gigachat4", "num_hidden_layers": 1})
+    )
+    weights = {
+        f"model.layers.0.mlp.experts.{i}.{p}.weight": torch.eye(32) for i in (0, 1) for p in G.GLU
+    }
+    weights["lm_head.weight"] = torch.eye(32)
+    save_file(weights, src / "model.safetensors")
+    cfg = E.load_config(ROOT / "configs/gigachat4-37b-a4b.toml")
+    E.export(cfg, src, dst, "all=bfp8,experts=bfp4,gptq", method="gptq")
+    manifest = json.loads((dst / "quant4.json").read_text())
+    assert manifest["rounding"]["method"] == "gptq"
+    for p in G.GLU:
+        assert "rounding" not in manifest["layers"]["0"][f"mlp.experts.0.{p}"]
+        entry = manifest["layers"]["0"][f"mlp.experts.1.{p}"]
+        assert (entry["format"], entry["rounding"], entry["calibration_rows"]) == ("bfp4", "rtn", 0)
 
 
 def test_export_keeps_family_specific_positional_arguments(monkeypatch):
