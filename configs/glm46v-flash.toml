@@ -12,6 +12,7 @@ formats = ["raw", "chat"]
 [quant]
 damp = 0.1
 prep_cache = false
+# Layers 0-2 keep q/k/v and down_proj in BFP8: all-BFP4 there loses a raw Korean chunk (KL 0.536 against 0.026).
 variants = [
-  "all=bfp4,mlp_gate_up=bfp8,lm_head=bf16,gptq",
+  "all=bfp4,mlp_gate_up=bfp8,lm_head=bf16,attn_qkv@0-2=bfp8,mlp_down@0-2=bfp8,gptq",
 ]

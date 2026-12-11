@@ -25,7 +25,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 |---|---|---|---|---|---|
 | `.gitignore` | ours |  | 0 | 0 | ignore patterns |
 | `AGENTS.md` | ours |  | 40 | 0 | instructions for coding agents |
-| `CHANGELOG.md` | ours |  | 121 | 0 | documentation |
+| `CHANGELOG.md` | ours |  | 123 | 0 | documentation |
 | `CLAUDE.md` | ours |  | 0 | 0 | symbolic link to AGENTS.md |
 | `README.md` | ours |  | 217 | 0 | documentation |
 | `assets/xylolabs-lockup-dark.svg` | ours |  | 1 | 0 | Xylolabs' logo, hand-written SVG; no generator script |
@@ -45,7 +45,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `configs/gemma4-e2b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
 | `configs/gemma4-e4b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
 | `configs/gigachat4-37b-a4b.toml` | ours |  | 3 | 0 | GigaChat4 mixed BFP4-expert export configuration |
-| `configs/glm46v-flash.toml` | ours | GLM-4.6V-Flash config at `411bb4d` | 2 | 0 | Text decoder quantization recipe with BFP8 fused gate/up |
+| `configs/glm46v-flash.toml` | ours | GLM-4.6V-Flash config at `411bb4d` | 3 | 0 | Text decoder quantization recipe with BFP8 fused gate/up |
 | `configs/gr00t-n1-2b.toml` | ours |  | 2 | 1 | GR00T-N1-2B Spectral-Gram CD export configuration |
 | `configs/gr00t-n15-3b.toml` | ours |  | 2 | 1 | GR00T-N1.5-3B Spectral-Gram CD export configuration |
 | `configs/gr00t-n16-3b.toml` | ours |  | 2 | 1 | GR00T-N1.6-3B Spectral-Gram CD export configuration |
@@ -232,6 +232,8 @@ The Chronos-3 recount in 6 updates the rows it names.
 18. **Maxwell-V1-Flash export, 2026-12-12.** `configs/maxwell-v1-flash.toml`, `tensix_bfp/maxwell.py`,
     `tests/test_maxwell_export.py`, `tensix_bfp/export.py`, `README.md` and `CHANGELOG.md` were counted on 2026-12-12
     against tt-metal v0.81.1; both columns of their rows are current.
+19. **GLM-4.6V-Flash early-layer BFP8, 2026-12-12.** `configs/glm46v-flash.toml`, `README.md` and `CHANGELOG.md`
+    were counted again on 2026-12-12 against tt-metal v0.81.1; both columns of their rows are current.
 
 ## Third-party model code and configs
 

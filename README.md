@@ -65,7 +65,7 @@ For tt-metal older than v0.83, `soc_descriptor.yaml` must sit beside the simulat
 |---|---|---|
 | `qwen3` | Qwen3 dense | `qwen3-0.6b`, `qwen3-4b`, `qwen3-8b`, `qwen3-14b`, `qwen3-32b` |
 | `qwen2` | Qwen2.5 (q, k and v biases kept as stored) | `qwen25-7b` |
-| `glm4v_text` | GLM-4.6V-Flash text decoder (BFP4 recipe with BFP8 fused gate/up; BFP8 control with `--variant all=bfp8,lm_head=bf16`) | `glm46v-flash` |
+| `glm4v_text` | GLM-4.6V-Flash text decoder (BFP4 recipe with BFP8 fused gate/up and BFP8 q/k/v and down_proj in layers 0-2; BFP8 control with `--variant all=bfp8,lm_head=bf16`) | `glm46v-flash` |
 | `qwen3_5` | Qwen3.5 / Qwen3.8 dense (Gated DeltaNet and gated attention) | `qwen35-0.8b`, `qwen35-4b`, `qwen35-9b`, `qwen38-27b`, `arete-27b` |
 | `lfm3` | LFM3-1.7B and LFM3-Omni-2B text decoder (Transformers 5.25.0 or later) | `lfm3-1.7b`, `lfm3-omni-2b-text` |
 | `gemma4` | Gemma 4 E2B, E4B, 31B | `gemma4-e2b`, `gemma4-e2b-qat`, `gemma4-e4b`, `gemma4-31b` |

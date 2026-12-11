@@ -5,8 +5,9 @@
 - Maxwell-V1-Flash (`maxwell_moe`): data-free export (`configs/maxwell-v1-flash.toml`) with BFP4 routed experts and BFP8
   dense weights for a 32 GB card, a BFP8 control, and `[model] layers` for reduced-layer copies.
 - GLM-4.6V-Flash text decoder (`glm4v_text`): the decoder and LM head without the vision tower
-  (`configs/glm46v-flash.toml`: BFP4 with BFP8 fused gate/up, GPTQ), a BFP8 control variant, and transformers loading
-  through a key mapping.
+  (`configs/glm46v-flash.toml`: BFP4 with BFP8 fused gate/up, GPTQ, and BFP8 q/k/v and down_proj in layers 0-2), a
+  BFP8 control variant, and transformers loading through a key mapping. The three BFP8 layers cut the mean KL to BF16
+  from 0.055 to 0.022 and add 112 MB.
 - GigaChat4 (`gigachat4`): GigaChat4-37B-A4B and its base, with BFP4 routed experts rounded to nearest and BFP8 for the
   other projections (`configs/gigachat4-37b-a4b.toml`), the export behind the runner's full-model check. An all-BFP8
   control does not fit a 32 GB card, and the GPTQ expert recipe is tested only on a tiny checkpoint. The checkpoint is
