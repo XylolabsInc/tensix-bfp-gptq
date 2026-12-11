@@ -2,6 +2,9 @@
 
 ## Unreleased
 ### Added
+- GLM-4.6V-Flash text decoder (`glm4v_text`): the decoder and LM head without the vision tower
+  (`configs/glm46v-flash.toml`: BFP4 with BFP8 fused gate/up, GPTQ), a BFP8 control variant, and transformers loading
+  through a key mapping.
 - GigaChat4 (`gigachat4`): GigaChat4-37B-A4B and its base, with BFP4 routed experts rounded to nearest and BFP8 for the
   other projections (`configs/gigachat4-37b-a4b.toml`), the export behind the runner's full-model check. An all-BFP8
   control does not fit a 32 GB card, and the GPTQ expert recipe is tested only on a tiny checkpoint. The checkpoint is

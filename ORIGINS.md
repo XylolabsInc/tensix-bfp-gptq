@@ -25,9 +25,9 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 |---|---|---|---|---|---|
 | `.gitignore` | ours |  | 0 | 0 | ignore patterns |
 | `AGENTS.md` | ours |  | 40 | 0 | instructions for coding agents |
-| `CHANGELOG.md` | ours |  | 117 | 0 | documentation |
+| `CHANGELOG.md` | ours |  | 119 | 0 | documentation |
 | `CLAUDE.md` | ours |  | 0 | 0 | symbolic link to AGENTS.md |
-| `README.md` | ours |  | 209 | 0 | documentation |
+| `README.md` | ours |  | 216 | 0 | documentation |
 | `assets/xylolabs-lockup-dark.svg` | ours |  | 1 | 0 | Xylolabs' logo, hand-written SVG; no generator script |
 | `assets/xylolabs-lockup.svg` | ours |  | 1 | 0 | Xylolabs' logo, hand-written SVG; no generator script |
 | `configs/arete-27b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
@@ -45,6 +45,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `configs/gemma4-e2b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
 | `configs/gemma4-e4b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
 | `configs/gigachat4-37b-a4b.toml` | ours |  | 3 | 0 | GigaChat4 mixed BFP4-expert export configuration |
+| `configs/glm46v-flash.toml` | ours | GLM-4.6V-Flash config at `411bb4d` | 2 | 0 | Text decoder quantization recipe with BFP8 fused gate/up |
 | `configs/gr00t-n1-2b.toml` | ours |  | 2 | 1 | GR00T-N1-2B Spectral-Gram CD export configuration |
 | `configs/gr00t-n15-3b.toml` | ours |  | 2 | 1 | GR00T-N1.5-3B Spectral-Gram CD export configuration |
 | `configs/gr00t-n16-3b.toml` | ours |  | 2 | 1 | GR00T-N1.6-3B Spectral-Gram CD export configuration |
@@ -92,7 +93,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tensix_bfp/chronos3.py` | ours |  | 252 | 7 | Chronos-3 checkpoint export, calibration forward pass and synthetic CC0-1.0 series |
 | `tensix_bfp/cohere_transcribe_v2.py` | ours |  | 298 | 7 | Cohere Transcribe 2.0 and 2.0-Nano portable component exporter |
 | `tensix_bfp/data.py` | ours |  | 86 | 4 | downloads the calibration and evaluation texts at run time; no text is shipped |
-| `tensix_bfp/export.py` | ours |  | 682 | 15 | the exporter, using transformers' public API for LLMs and dispatching Chronos-3 to its exporter |
+| `tensix_bfp/export.py` | ours |  | 703 | 15 | the exporter, using transformers' public API for LLMs and dispatching Chronos-3 to its exporter |
 | `tensix_bfp/flung.py` | ours |  | 146 | 7 | FLUNG-8B denoising-trajectory calibration and BFP export |
 | `tensix_bfp/gigachat4.py` | ours |  | 105 | 5 | GigaChat4 BFP checkpoint export and layerwise calibration |
 | `tensix_bfp/gptq.py` | ours |  | 95 | 1 | GPTQ (Frantar et al., 2022, arXiv:2210.17323), implemented from the paper |
@@ -122,7 +123,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tests/test_cohere_transcribe_v2.py` | ours |  | 134 | 6 | Cohere Transcribe 2.0 / 2.0-Nano portable component exporter tests |
 | `tests/test_data.py` | ours |  | 20 | 1 |  |
 | `tests/test_declared_sections.py` | ours |  | 164 | 4 | every declared section is packed and run through `packed.verify` and `tools/verify_grid.py`, conflicting formats and qkv_row_order exports are refused |
-| `tests/test_export_tiny.py` | ours |  | 856 | 29 |  |
+| `tests/test_export_tiny.py` | ours |  | 899 | 32 |  |
 | `tests/test_flung.py` | ours |  | 75 | 4 | FLUNG-8B exporter, grid parity, and config tests |
 | `tests/test_gptq.py` | ours |  | 39 | 4 |  |
 | `tests/test_gr00t.py` | ours |  | 98 | 5 | GR00T-N1.7-3B exporter, Spectral-Gram CD, and verify_grid tests |
@@ -222,6 +223,9 @@ The Chronos-3 recount in 6 updates the rows it names.
 16. **GigaChat4 export, 2026-12-11.** `configs/gigachat4-37b-a4b.toml`, `tensix_bfp/gigachat4.py`,
     `tensix_bfp/export.py`, `tests/test_export_tiny.py`, `README.md` and `CHANGELOG.md` were counted on 2026-12-11
     against tt-metal v0.81.1; both columns of their rows are current.
+17. **GLM-4.6V-Flash text export, 2026-12-11.** `configs/glm46v-flash.toml`, `tensix_bfp/export.py`,
+    `tests/test_export_tiny.py`, `README.md` and `CHANGELOG.md` were counted on 2026-12-11 against tt-metal v0.81.1;
+    both columns of their rows are current.
 
 ## Third-party model code and configs
 

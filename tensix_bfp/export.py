@@ -26,7 +26,7 @@ The output directory holds:
   rest.safetensors               every other tensor of the original (embedding, MTP, vision ...)
   model.safetensors.index.json   the weight map
   quant4.json                    the variant and every projection's format per layer
-  config.json, tokenizer files   copies of the original's
+  config.json, tokenizer files   model metadata and the original tokenizer
 """
 
 import argparse
@@ -112,6 +112,8 @@ class Family:
             from transformers.models.qwen3.configuration_qwen3 import Qwen3Config as C
         elif self.name == "qwen2":
             from transformers.models.qwen2.configuration_qwen2 import Qwen2Config as C
+        elif self.name == "glm4v_text":
+            from transformers.models.glm4v.configuration_glm4v import Glm4vTextConfig as C
         elif self.name == "ministral3":  # the text-only copy (tensix_bfp.ministral3)
             from transformers.models.ministral3.configuration_ministral3 import Ministral3Config
 
@@ -163,6 +165,10 @@ class Family:
 
                 assert not cfg.use_sliding_window, "qwen2: a sliding window is not modeled"
                 return hf.Qwen2DecoderLayer(cfg, i)
+            if self.name == "glm4v_text":
+                from transformers.models.glm4v import modeling_glm4v as hf
+
+                return hf.Glm4vTextDecoderLayer(cfg, i)
             from transformers.models.llama import modeling_llama as hf
 
             return hf.LlamaDecoderLayer(cfg, i)
@@ -188,6 +194,10 @@ class Family:
             from transformers.models.qwen2 import modeling_qwen2 as hf
 
             return hf.Qwen2RotaryEmbedding(config=cfg)
+        if self.name == "glm4v_text":
+            from transformers.models.glm4v import modeling_glm4v as hf
+
+            return hf.Glm4vTextRotaryEmbedding(cfg)
         if self.name == "ministral3":
             from transformers.models.ministral3 import modeling_ministral3 as hf
 
@@ -256,9 +266,13 @@ class Family:
             return self._run_gemma4(m, h, rope, parts, ctx or {"kv": {}, "ple": None})
         a_in = m.input_layernorm(h)
         a_out = self.mixer(m, a_in, rope)
+        if self.name == "glm4v_text":
+            a_out = m.post_self_attn_layernorm(a_out)
         mid = h + a_out
         f_in = m.post_attention_layernorm(mid)
         f_out = m.mlp(f_in)
+        if self.name == "glm4v_text":
+            f_out = m.post_mlp_layernorm(f_out)
         out = mid + f_out
         return (a_in, a_out, mid, f_in, f_out, out) if parts else out
 
@@ -524,6 +538,17 @@ FAMILIES = {
     ),
     # Qwen2 / Qwen2.5: Llama's projections with a bias on q, k and v (kept as stored)
     "qwen2": Family("qwen2", "model.", 0.0, {**ATTENTION, **DENSE_MLP}, LLAMA_GROUPS),
+    "glm4v_text": Family(
+        "glm4v_text",
+        "model.language_model.",
+        0.0,
+        {
+            **ATTENTION,
+            "mlp.gate_up_proj": Proj("mlp_gate_up", "mlp"),
+            "mlp.down_proj": DENSE_MLP["mlp.down_proj"],
+        },
+        LLAMA_GROUPS,
+    ),
     # Gemma 4 dense text decoder: sliding and full attention, norms before and after each block
     "gemma4": Family(
         "gemma4",
@@ -719,7 +744,10 @@ class Model:
         if kind is False:
             return None
         if (t, kind) not in self._rope:
-            args = (torch.zeros(1, t, 1), torch.arange(t).unsqueeze(0))
+            positions = torch.arange(t).unsqueeze(0)
+            if self.fam.name == "glm4v_text":
+                positions = positions.unsqueeze(0).expand(3, -1, -1)
+            args = (torch.zeros(1, t, 1), positions)
             r = self.rotary(*args, kind) if kind else self.rotary(*args)
             dev = torch.get_default_device()
             self._rope[t, kind] = tuple(x.to(dev) if torch.is_tensor(x) else x for x in r)
@@ -1107,8 +1135,8 @@ def save_layer(md, v, d, i, sd, raw, manifest):
     manifest["layers"][str(i)] = fmts
 
 
-def save_head(md, v, d, nw, w, manifest, manifest_format):
-    """head.safetensors, rest.safetensors, the index, the config and tokenizer copies."""
+def save_head(md, v, d, nw, w, manifest, manifest_format, *, text_only=False):
+    """Write the head, remaining tensors, index, model config and tokenizer files."""
     from safetensors import safe_open
     from safetensors.torch import save_file
 
@@ -1130,12 +1158,13 @@ def save_head(md, v, d, nw, w, manifest, manifest_format):
         with safe_open(str(f), framework="pt") as g:
             for k in g.keys():  # noqa: SIM118 (a safe_open handle, not a dict)
                 index[k] = f.name
-    # every tensor of the original the export does not hold, copied into rest.safetensors
+    # Copy the remaining tensors into rest.safetensors.
     names = {f.name for f in own}
     for k, shard in md.ckpt.index.items():
-        if k not in index:
-            assert shard not in names, f"{shard}: the original has a shard of an export's name"
-            index[k] = shard
+        if k in index or (text_only and not k.startswith(md.fam.prefix)):
+            continue
+        assert shard not in names, f"{shard}: the original has a shard of an export's name"
+        index[k] = shard
     linked = sorted({s for s in index.values() if s not in names})
     if linked:
         rest = {}
@@ -1151,7 +1180,6 @@ def save_head(md, v, d, nw, w, manifest, manifest_format):
         json.dumps({"metadata": {"quant4": v.tag()}, "weight_map": index}, indent=1)
     )
     for f in (
-        "config.json",
         "tokenizer.json",
         "tokenizer_config.json",
         "generation_config.json",
@@ -1159,6 +1187,18 @@ def save_head(md, v, d, nw, w, manifest, manifest_format):
     ):
         if (md.ckpt.dir / f).exists():
             shutil.copy(md.ckpt.dir / f, d / f)
+    config_path = md.ckpt.dir / "config.json"
+    if text_only:
+        source = json.loads(config_path.read_text())
+        config = {
+            **source.get("text_config", source),
+            "model_type": "glm4v_text",
+            "architectures": ["Glm4vTextModel"],
+            "tie_word_embeddings": not md.untied(),
+        }
+        (d / "config.json").write_text(json.dumps(config, indent=2) + "\n")
+    elif config_path.exists():
+        shutil.copy(config_path, d / "config.json")
     manifest["lm_head"] = v.of("lm_head")
     if manifest_format >= 2:
         manifest["lm_head_tensor"] = md.head_name
@@ -1418,7 +1458,7 @@ def export(
         prep = gptq_prep(dn[:, None] * hh * dn[None, :], True, v.damp)
     w = round_matrix(w, fmt, prep, method, bfp8)
     del cal, cctx
-    save_head(md, v, d, nw, w, man, manifest_format)
+    save_head(md, v, d, nw, w, man, manifest_format, text_only=md.fam.name == "glm4v_text")
     (d / MANIFEST).write_text(json.dumps(man))
     print(f"{d}: {v.tag()}, {time.time() - t0:.0f} s", flush=True)
     return d

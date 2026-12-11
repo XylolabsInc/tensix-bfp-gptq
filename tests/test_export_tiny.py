@@ -291,6 +291,93 @@ def tokenizer_json(path):
     tok.save(str(path))
 
 
+@pytest.mark.parametrize(
+    "variant", ["all=bfp8,lm_head=bf16", "all=bfp4,mlp_gate_up=bfp8,lm_head=bf16,gptq"]
+)
+def test_glm4v_text_export(tmp_path, variant):
+    from safetensors.torch import save_file
+    from transformers.models.glm4v.configuration_glm4v import Glm4vTextConfig
+    from transformers.models.glm4v.modeling_glm4v import Glm4vTextModel
+
+    src, data = tmp_path / "source", tmp_path / "data"
+    src.mkdir()
+    data.mkdir()
+    (data / "calib_en.txt").write_text(" ".join(WORDS * 4))
+    cfg = Glm4vTextConfig(
+        vocab_size=256,
+        hidden_size=64,
+        intermediate_size=128,
+        num_hidden_layers=1,
+        num_attention_heads=2,
+        num_key_value_heads=1,
+        max_position_embeddings=256,
+        rope_parameters={
+            "rope_type": "default",
+            "rope_theta": 500000,
+            "partial_rotary_factor": 0.5,
+            "mrope_section": [2, 3, 3],
+        },
+    )
+    cfg._attn_implementation = "sdpa"
+    torch.manual_seed(17)
+    model = Glm4vTextModel(cfg).eval()
+    with torch.no_grad():
+        for name, param in model.named_parameters():
+            if "norm" in name:
+                param.uniform_(0.5, 1.5)
+            if name.endswith(".bias"):
+                param.uniform_(-0.02, 0.02)
+    prefix = "model.language_model."
+    tensors = {prefix + name: t.bfloat16() for name, t in model.state_dict().items()}
+    tensors["lm_head.weight"] = torch.randn(256, 64, dtype=torch.bfloat16) / 64
+    tensors["model.visual.fake.weight"] = torch.ones(32, 32, dtype=torch.bfloat16)
+    save_file(tensors, src / "model.safetensors")
+    (src / "config.json").write_text(
+        json.dumps(
+            {"model_type": "glm4v", "text_config": cfg.to_dict(), "tie_word_embeddings": False}
+        )
+    )
+    tokenizer_json(src / "tokenizer.json")
+
+    family = "glm4v_text"
+    recipe = config(tmp_path, family)
+    md = E.Model(E.load_config(recipe), src, data_dir=data)
+    raw = md.raw_layer(0)
+    layer = md.build(0, {k: v.float() for k, v in raw.items()})
+    x = md.embed([3, 4, 5, 6])
+    rotary = md.rope(x.shape[1])
+    parts = md.fam.run_layer(layer, x, rotary, parts=True)
+    assert torch.equal(parts[-1], layer(x, position_embeddings=rotary))
+
+    out = run(tmp_path, data, {family: src}, family, variant, tmp_path / "out")
+    exported_cfg = json.loads((out / "config.json").read_text())
+    assert exported_cfg["architectures"] == ["Glm4vTextModel"]
+    assert exported_cfg["model_type"] == "glm4v_text"
+    assert exported_cfg["hidden_size"] == cfg.hidden_size
+    assert "vision_config" not in exported_cfg and "text_config" not in exported_cfg
+    loaded = Glm4vTextModel.from_pretrained(
+        out, key_mapping={r"^model\.language_model\.": ""}, local_files_only=True
+    )
+    manifest = json.loads((out / "quant4.json").read_text())
+    fmts = manifest["layers"]["0"]
+    assert len(fmts) == 6 and fmts["mlp.gate_up_proj"]["format"] == "bfp8"
+    assert manifest["lm_head_tensor"] == "lm_head.weight" and manifest["lm_head"] == "bf16"
+    written = E.Checkpoint(out, prefix)
+    assert set(written.index) == tensors.keys() - {"model.visual.fake.weight"}
+    for name, t in tensors.items():
+        if name not in written.index:
+            continue
+        proj = name.removeprefix(prefix + "layers.0.").removesuffix(".weight")
+        actual = written.get(name)
+        if proj in fmts:
+            assert on_grid(actual, fmts[proj]["format"])
+            assert not torch.equal(actual, t)
+        else:
+            assert torch.equal(actual, t)
+    for name, param in loaded.state_dict().items():
+        assert torch.equal(param, written.get(prefix + name))
+
+
 def tiny_model(d, family):
     import transformers as tf
 

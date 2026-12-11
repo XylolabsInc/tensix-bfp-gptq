@@ -65,6 +65,7 @@ For tt-metal older than v0.83, `soc_descriptor.yaml` must sit beside the simulat
 |---|---|---|
 | `qwen3` | Qwen3 dense | `qwen3-0.6b`, `qwen3-4b`, `qwen3-8b`, `qwen3-14b`, `qwen3-32b` |
 | `qwen2` | Qwen2.5 (q, k and v biases kept as stored) | `qwen25-7b` |
+| `glm4v_text` | GLM-4.6V-Flash text decoder (BFP4 recipe with BFP8 fused gate/up; BFP8 control with `--variant all=bfp8,lm_head=bf16`) | `glm46v-flash` |
 | `qwen3_5` | Qwen3.5 / Qwen3.8 dense (Gated DeltaNet and gated attention) | `qwen35-0.8b`, `qwen35-4b`, `qwen35-9b`, `qwen38-27b`, `arete-27b` |
 | `lfm3` | LFM3-1.7B and LFM3-Omni-2B text decoder (Transformers 5.25.0 or later) | `lfm3-1.7b`, `lfm3-omni-2b-text` |
 | `gemma4` | Gemma 4 E2B, E4B, 31B | `gemma4-e2b`, `gemma4-e2b-qat`, `gemma4-e4b`, `gemma4-31b` |
@@ -140,7 +141,7 @@ The other options:
 `--method` and `--bfp8` also apply to the LM head. Quantizing a tied head also quantizes the shared
 embedding.
 
-The output loads with transformers like the original:
+The output contains these files:
 
 | file | content |
 |---|---|
@@ -149,7 +150,19 @@ The output loads with transformers like the original:
 | `rest.safetensors` | every other tensor: the embedding, MTP layers, a vision tower |
 | `model.safetensors.index.json` | the weight map, with the variant in its metadata |
 | `quant4.json` | each projection's format per layer and the quantization method |
-| `config.json`, tokenizer files | copied from the original |
+| `config.json`, tokenizer files | model config and the original tokenizer |
+
+The GLM-4.6V-Flash `glm4v_text` export contains a text decoder and LM head. Its config names
+`Glm4vTextModel`. Use `tensix-runner run` for text generation. To load the decoder in
+Transformers 5.13.0, map the original tensor prefix to the text model:
+
+```python
+from transformers.models.glm4v.modeling_glm4v import Glm4vTextModel
+
+model = Glm4vTextModel.from_pretrained(
+    export_dir, key_mapping={r"^model\.language_model\.": ""}, local_files_only=True
+)
+```
 
 Ministral 3's BF16 release is a vision-language checkpoint, so it needs a text-only copy first:
 
