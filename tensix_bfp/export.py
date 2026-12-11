@@ -1295,6 +1295,22 @@ def export(
             hessians=hessians,
             quant=cfg["quant"],
         )
+    if cfg["model"]["family"] == "minicpm5_moe":
+        from .minicpm5 import export_minicpm5
+
+        set_tf32(device, tf32)
+        return export_minicpm5(
+            cfg,
+            model_dir,
+            out_dir,
+            spec,
+            device,
+            data_dir,
+            method,
+            bfp8,
+            manifest_format,
+            source_revision,
+        )
     if cfg["model"]["family"] == "gr00t":
         from .gr00t import export_gr00t
 
@@ -1409,7 +1425,8 @@ def main(argv=None):
     ap.add_argument("--hessians", help="completed Z-Image-Turbo calibration capture directory")
     ap.add_argument(
         "--source-revision",
-        help="Hugging Face source commit for a Chronos-3, LFM3 or Z-Image-Turbo export",
+        help="Hugging Face source commit for a Chronos-3, LFM3, Z-Image-Turbo or MiniCPM5 MoE "
+        "export",
     )
     ap.add_argument(
         "--method",

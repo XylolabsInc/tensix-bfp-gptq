@@ -25,9 +25,9 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 |---|---|---|---|---|---|
 | `.gitignore` | ours |  | 0 | 0 | ignore patterns |
 | `AGENTS.md` | ours |  | 40 | 0 | instructions for coding agents |
-| `CHANGELOG.md` | ours |  | 110 | 0 | documentation |
+| `CHANGELOG.md` | ours |  | 113 | 0 | documentation |
 | `CLAUDE.md` | ours |  | 0 | 0 | symbolic link to AGENTS.md |
-| `README.md` | ours |  | 207 | 0 | documentation |
+| `README.md` | ours |  | 208 | 0 | documentation |
 | `assets/xylolabs-lockup-dark.svg` | ours |  | 1 | 0 | Xylolabs' logo, hand-written SVG; no generator script |
 | `assets/xylolabs-lockup.svg` | ours |  | 1 | 0 | Xylolabs' logo, hand-written SVG; no generator script |
 | `configs/arete-27b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
@@ -56,6 +56,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `configs/lfm3-omni-2b-text.toml` | ours |  | 1 | 0 | LFM3-Omni-2B text BFP8 export |
 | `configs/llama-3.1-8b-cal4x.toml` | ours |  | 6 | 0 | the export configuration of a published checkpoint |
 | `configs/llama-3.1-8b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
+| `configs/minicpm5-15b-a2.5b.toml` | ours |  | 2 | 0 | MiniCPM5-15B-A2.5B BFP8 export configuration |
 | `configs/ministral3-14b.toml` | ours |  | 2 | 0 | the export configuration of a published checkpoint |
 | `configs/nemotron-3-nano-4b.toml` | ours |  | 3 | 1 | NVIDIA-Nemotron-3-Nano-4B export configuration |
 | `configs/qwen25-7b.toml` | ours |  | 1 | 0 | the export configuration of a published checkpoint |
@@ -90,7 +91,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tensix_bfp/chronos3.py` | ours |  | 252 | 7 | Chronos-3 checkpoint export, calibration forward pass and synthetic CC0-1.0 series |
 | `tensix_bfp/cohere_transcribe_v2.py` | ours |  | 298 | 7 | Cohere Transcribe 2.0 and 2.0-Nano portable component exporter |
 | `tensix_bfp/data.py` | ours |  | 86 | 4 | downloads the calibration and evaluation texts at run time; no text is shipped |
-| `tensix_bfp/export.py` | ours |  | 678 | 15 | the exporter, using transformers' public API for LLMs and dispatching Chronos-3 to its exporter |
+| `tensix_bfp/export.py` | ours |  | 680 | 15 | the exporter, using transformers' public API for LLMs and dispatching Chronos-3 to its exporter |
 | `tensix_bfp/flung.py` | ours |  | 146 | 7 | FLUNG-8B denoising-trajectory calibration and BFP export |
 | `tensix_bfp/gptq.py` | ours |  | 95 | 1 | GPTQ (Frantar et al., 2022, arXiv:2210.17323), implemented from the paper |
 | `tensix_bfp/gr00t.py` | ours |  | 169 | 5 | GR00T-N1.7/N1.6/N1.5/N1-2B Spectral-Gram CD calibration and BFP export |
@@ -99,6 +100,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tensix_bfp/kandinsky_sr2.py` | ours |  | 61 | 5 | Kandinsky-ImageSR-2.0 DiT Spectral-Gram CD exporter |
 | `tensix_bfp/kl.py` | ours |  | 58 | 2 | mean KL, top-1 and top-5 against the bf16 model; its sequences are cut as llama.cpp's perplexity tool cuts them (the behavior, not its code) |
 | `tensix_bfp/lemondecider.py` | ours |  | 73 | 5 | LemonDecider-4B-preview hybrid decision classifier exporter |
+| `tensix_bfp/minicpm5.py` | ours |  | 153 | 5 | MiniCPM5 MoE export: numbered experts, the gated attention's q_proj and layerwise GPTQ calibration |
 | `tensix_bfp/ministral3.py` | ours |  | 39 | 3 | Ministral 3's release to a text-only checkpoint |
 | `tensix_bfp/nemotron_h.py` | ours |  | 81 | 4 | NVIDIA-Nemotron-3-Nano-4B (dense Nemotron-H) exporter |
 | `tensix_bfp/packed.py` | ours |  | 457 | 8 | packed checkpoints in TT-NN's tile byte layout, written to a written spec of our own design, compared with tt-metal v0.81.1's public packer source and stock ttnn (`tests/test_ttnn_pack.py`); holds the one list of declared tensors (`declared_tensors`) that both check tools use, so it still runs alone |
@@ -118,7 +120,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tests/test_cohere_transcribe_v2.py` | ours |  | 134 | 6 | Cohere Transcribe 2.0 / 2.0-Nano portable component exporter tests |
 | `tests/test_data.py` | ours |  | 20 | 1 |  |
 | `tests/test_declared_sections.py` | ours |  | 164 | 4 | every declared section is packed and run through `packed.verify` and `tools/verify_grid.py`, conflicting formats and qkv_row_order exports are refused |
-| `tests/test_export_tiny.py` | ours |  | 713 | 23 |  |
+| `tests/test_export_tiny.py` | ours |  | 780 | 27 |  |
 | `tests/test_flung.py` | ours |  | 75 | 4 | FLUNG-8B exporter, grid parity, and config tests |
 | `tests/test_gptq.py` | ours |  | 39 | 4 |  |
 | `tests/test_gr00t.py` | ours |  | 98 | 5 | GR00T-N1.7-3B exporter, Spectral-Gram CD, and verify_grid tests |
@@ -212,6 +214,9 @@ The Chronos-3 recount in 6 updates the rows it names.
     the five `tensix_bfp/zimage*.py` modules, `tests/test_zimage_baseline.py`, `tests/test_zimage_calibration.py`,
     `tensix_bfp/export.py`, `tensix_bfp/gptq.py`, `tests/test_export_tiny.py`, `README.md` and `CHANGELOG.md` were counted
     on 2026-12-11 against tt-metal v0.81.1; both columns of their rows are current.
+15. **MiniCPM5 MoE export, 2026-12-11.** `configs/minicpm5-15b-a2.5b.toml`, `tensix_bfp/minicpm5.py`,
+    `tensix_bfp/export.py`, `tests/test_export_tiny.py`, `README.md` and `CHANGELOG.md` were counted on 2026-12-11
+    against tt-metal v0.81.1; both columns of their rows are current.
 
 ## Third-party model code and configs
 

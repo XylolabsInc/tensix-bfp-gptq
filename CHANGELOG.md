@@ -2,6 +2,9 @@
 
 ## Unreleased
 ### Added
+- MiniCPM5 MoE (`minicpm5_moe`): BFP8 export (`configs/minicpm5-15b-a2.5b.toml`) with numbered experts and the gated
+  attention's query split. The exporter's BFP4 routed-expert GPTQ recipe (`all=bfp8,experts=bfp4,gptq`) is tested only
+  on a tiny checkpoint, so the config lists it once a real export passes the KL and answer checks.
 - Z-Image-Turbo (`z_image_turbo`): BFP8 bundle export (`configs/z-image-turbo.toml`) with the tokenizer, scheduler,
   Qwen3 caption encoder, diffusion transformer and BF16 VAE decoder; a mixed recipe with activation-order GPTQ on the MLP
   weights from captured Grams (`tensix_bfp.zimage_calibration`); and scoring against the Diffusers BF16 reference and a

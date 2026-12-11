@@ -1400,3 +1400,165 @@ def test_zimage_mixed_bundle_uses_captured_grams_and_promotions(tiny_zimage, tmp
     changed_runtime = {**runtime, "implementation_sha256": "0" * 64}
     with pytest.raises(FileExistsError, match="receipt differs in export_runtime"):
         E.export(cfg, source, output, "mixed", hessians=hessians)
+
+
+# --- MiniCPM5 MoE: numbered experts, the gated attention's q_proj, a dense first layer ----------
+
+
+def tiny_minicpm5(d):
+    """A two-layer MiniCPM5 MoE checkpoint in the published layout: q_proj (each head's query rows,
+    then its gate rows), numbered experts, a float32 correction bias and an untied head."""
+    import transformers as tf
+    from safetensors.torch import save_file
+
+    torch.manual_seed(0)
+    cfg = tf.MiniCPM5MoeConfig(
+        vocab_size=256,
+        hidden_size=64,
+        intermediate_size=128,
+        num_hidden_layers=2,
+        num_attention_heads=4,
+        num_key_value_heads=2,
+        head_dim=16,
+        moe_intermediate_size=32,
+        n_routed_experts=8,
+        num_experts_per_tok=2,
+        n_shared_experts=1,
+        routed_scaling_factor=2.5,
+        max_position_embeddings=256,
+        bos_token_id=1,
+        eos_token_id=2,
+        pad_token_id=0,
+    )
+    model = tf.MiniCPM5MoeForCausalLM(cfg)
+    state = {}
+    for name, p in model.state_dict().items():
+        p = p.detach().clone()
+        if "norm" in name:
+            p.uniform_(0.5, 1.5)
+        elif "e_score_correction_bias" in name:
+            p.uniform_(-0.05, 0.05)
+        elif p.is_floating_point():
+            p.normal_(0, 0.05)
+        if name.endswith("mlp.experts.gate_up_proj"):
+            base = name.removesuffix("gate_up_proj")
+            for e, w in enumerate(p):
+                gate, up = w.chunk(2)
+                state[f"{base}{e}.gate_proj.weight"] = gate
+                state[f"{base}{e}.up_proj.weight"] = up
+        elif name.endswith("mlp.experts.down_proj"):
+            base = name.removesuffix("down_proj")
+            for e, w in enumerate(p):
+                state[f"{base}{e}.down_proj.weight"] = w
+        else:
+            state[name.replace("self_attn.q_gate_proj", "self_attn.q_proj")] = p
+    state = {
+        k: v if k.endswith("e_score_correction_bias") else v.to(torch.bfloat16)
+        for k, v in state.items()
+    }
+    save_file(state, d / "model.safetensors")
+    raw = cfg.to_dict()
+    raw.update(architectures=["MiniCPM5MoEForCausalLM"], use_gated_attention=True)
+    raw.pop("mlp_layer_types", None)
+    raw["first_k_dense_replace"] = 1
+    (d / "config.json").write_text(json.dumps(raw))
+    tokenizer_json(d / "tokenizer.json")
+    return state
+
+
+@pytest.mark.parametrize("variant", ["all=bfp8", "all=bfp8,experts=bfp4,gptq"])
+def test_minicpm5_export(setup, tmp_path, variant):
+    from safetensors import safe_open
+
+    from tensix_bfp import minicpm5 as M
+
+    base, data, _ = setup
+    src = tmp_path / "minicpm5"
+    src.mkdir()
+    state = tiny_minicpm5(src)
+    out = run(base, data, {"minicpm5_moe": src}, "minicpm5_moe", variant, tmp_path / "out")
+    v = E.parse(variant, M.FAMILY, 0.1)
+    v.fmt.pop("ab")  # the generic default of a group this family does not have
+
+    r = subprocess.run(
+        [sys.executable, str(ROOT / "tools/verify_grid.py"), str(out)],
+        capture_output=True,
+        text=True,
+    )
+    assert r.returncode == 0, r.stdout + r.stderr
+    # layer 0: q, k, v, o and the dense MLP; layer 1: q, k, v, o, the shared expert and 8 experts
+    assert "39 matrices checked, 0 off the grid" in r.stdout
+
+    man = json.loads((out / "quant4.json").read_text())
+    assert man["family"] == "minicpm5_moe" and man["variant"] == v.tag()
+    assert "ab=" not in man["variant"] and man["lm_head"] == "bfp8"
+    assert man["lm_head_tensor"] == "lm_head.weight"
+    assert set(man["layers"]["0"]) == {
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "self_attn.o_proj",
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "mlp.down_proj",
+    }
+    sparse = man["layers"]["1"]
+    assert len(sparse) == 4 + 3 + 8 * 3 and "mlp.gate" not in sparse
+    for name, record in sparse.items():
+        want = "bfp4" if v.gptq and name.startswith("mlp.experts.") else "bfp8"
+        assert record["format"] == want, name
+    if v.gptq:
+        assert man["rounding"]["method"] == "exp" and man["exponent_search"] is True
+    else:
+        assert man["rounding"] == {"method": "rtn"}
+
+    # the stored router, its float32 bias, norms and embedding come through unchanged
+    wm = answers.export_files_clean(out)
+    assert set(state) <= set(wm)
+    for name in (
+        "model.layers.1.mlp.gate.weight",
+        "model.layers.1.mlp.gate.e_score_correction_bias",
+        "model.layers.1.input_layernorm.weight",
+        "model.embed_tokens.weight",
+    ):
+        with safe_open(str(out / wm[name]), "pt") as f:
+            assert torch.equal(f.get_tensor(name), state[name]), name
+
+    # transformers loads the export as its gated attention and stacked experts
+    import transformers as tf
+
+    m = tf.AutoModelForCausalLM.from_pretrained(out, dtype=torch.float32).eval()
+    sd = m.state_dict()
+
+    def stored(name):
+        with safe_open(str(out / wm[name]), "pt") as f:
+            return f.get_tensor(name).float()
+
+    q = stored("model.layers.1.self_attn.q_proj.weight")
+    assert torch.equal(sd["model.layers.1.self_attn.q_gate_proj.weight"], q)
+    gate, up = sd["model.layers.1.mlp.experts.gate_up_proj"][5].chunk(2)
+    assert torch.equal(gate, stored("model.layers.1.mlp.experts.5.gate_proj.weight"))
+    assert torch.equal(up, stored("model.layers.1.mlp.experts.5.up_proj.weight"))
+    assert on_grid(q, "bfp8") and not torch.equal(
+        q, state["model.layers.1.self_attn.q_proj.weight"].float()
+    )
+    ids = torch.tensor([[1, 5, 9, 33, 70, 101, 200, 3]])
+    with torch.no_grad():
+        logits = m(input_ids=ids).logits
+    assert torch.isfinite(logits).all()
+
+
+def test_minicpm5_refuses_quantized_router(setup, tmp_path):
+    base, data, _ = setup
+    src = tmp_path / "minicpm5"
+    src.mkdir()
+    tiny_minicpm5(src)
+    with pytest.raises(ValueError, match="router"):
+        run(
+            base,
+            data,
+            {"minicpm5_moe": src},
+            "minicpm5_moe",
+            "all=bfp8,router=bfp8",
+            tmp_path / "o",
+        )
