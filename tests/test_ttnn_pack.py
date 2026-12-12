@@ -50,6 +50,40 @@ if __name__ != "__main__":
             "ttnn sees no Tenstorrent card or simulator: %s" % _why, allow_module_level=True
         )
 
+
+import contextlib
+import importlib.util
+import io
+from types import SimpleNamespace
+
+
+def _run_pack_tensix(tool, *args):
+    """Run tools/pack_tensix.py in-process so TT-NN shares the parent process HAL on silicon."""
+    spec = importlib.util.spec_from_file_location("_pack_tensix_mod", str(tool))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    out_buf, err_buf = io.StringIO(), io.StringIO()
+    old_argv = sys.argv
+    sys.argv = [str(tool), *[str(a) for a in args]]
+    rc = 0
+    try:
+        with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+            ret = mod.main()
+            rc = 0 if ret is None else int(ret)
+    except SystemExit as exc:
+        if isinstance(exc.code, int):
+            rc = exc.code
+        elif exc.code:
+            err_buf.write(str(exc.code) + "\n")
+            rc = 1
+    except Exception:
+        import traceback
+        err_buf.write(traceback.format_exc())
+        rc = 1
+    finally:
+        sys.argv = old_argv
+    return SimpleNamespace(returncode=rc, stdout=out_buf.getvalue(), stderr=err_buf.getvalue())
+
 FORMATS = (("bfp4", 3), ("bfp8", 7))
 
 
@@ -157,11 +191,7 @@ def test_checker_covers_numbered_experts_and_quantized_head():
                 if broken:
                     tensors[head_name][0, 0] = bad
                 save_file(tensors, str(directory / "weights.safetensors"))
-                result = subprocess.run(
-                    [sys.executable, "-I", str(tool), str(directory), "--layers", "0"],
-                    capture_output=True,
-                    text=True,
-                )
+                result = _run_pack_tensix(tool, str(directory), "--layers", "0")
                 assert result.returncode == int(broken), result.stdout + result.stderr
                 assert "5 matrices packed with TT-NN" in result.stdout
                 if broken:
@@ -185,12 +215,7 @@ def test_checker_covers_bare_fused_experts():
                 if broken:
                     tensors[key][1, 0, 0] = bad
                 save_file(tensors, str(directory / "weights.safetensors"))
-                result = subprocess.run(
-                    [sys.executable, "-I", str(tool), str(directory)],
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                )
+                result = _run_pack_tensix(tool, str(directory))
                 assert result.returncode == int(broken), result.stdout + result.stderr
                 assert "2 matrices packed with TT-NN" in result.stdout
                 if broken:
@@ -219,12 +244,7 @@ def test_checker_covers_global_linears():
             if broken:
                 tensors[name][0, 0] = 1.125
             save_file(tensors, str(directory / "weights.safetensors"))
-            result = subprocess.run(
-                [sys.executable, "-I", str(tool), str(directory)],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
+            result = _run_pack_tensix(tool, str(directory))
             assert result.returncode == int(broken), result.stdout + result.stderr
             assert "2 matrices packed with TT-NN" in result.stdout
             if broken:
@@ -256,9 +276,7 @@ def test_checker_reads_a_cache_style_snapshot():
         (snapshot / "model.safetensors.index.json").write_text(
             json.dumps({"weight_map": weight_map})
         )
-        result = subprocess.run(
-            [sys.executable, "-I", str(tool), str(snapshot)], capture_output=True, text=True
-        )
+        result = _run_pack_tensix(tool, str(snapshot))
         assert result.returncode == 0, result.stdout + result.stderr
         assert "2 matrices packed with TT-NN" in result.stdout
 
@@ -286,12 +304,7 @@ def test_checker_covers_extra_matrices_and_refuses_conflicts():
 
         def run():
             (directory / "quant4.json").write_text(json.dumps(manifest))
-            return subprocess.run(
-                [sys.executable, "-I", str(tool), str(directory)],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
+            return _run_pack_tensix(tool, str(directory))
 
         result = run()  # the head declared twice with one format counts once
         assert result.returncode == 0, result.stdout + result.stderr

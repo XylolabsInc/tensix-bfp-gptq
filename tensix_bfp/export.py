@@ -367,7 +367,7 @@ def load_lfm3_text(model_dir, raw, device):
     checkpoint = Checkpoint(model_dir, "model.language_model." if omni else "model.")
     with torch.device("meta"):
         model = Lfm3ForCausalLM(cfg)
-    model.model.rotary_emb = Lfm3RotaryEmbedding(cfg, device=device)
+    model.model.rotary_emb = Lfm3RotaryEmbedding(cfg).to(device)
     names = [
         name
         for name in checkpoint.index

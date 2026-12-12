@@ -625,9 +625,16 @@ def load_hf(model_dir, device):
     for n in ("AutoModelForCausalLM", "AutoModelForImageTextToText"):
         cls = getattr(tf, n)
         try:
-            m, info = cls.from_pretrained(
-                model_dir, dtype=torch.bfloat16, device_map=device, output_loading_info=True
-            )
+            load_kw = {"dtype": torch.bfloat16, "output_loading_info": True}
+            try:
+                import accelerate  # noqa: F401
+            except ImportError:
+                pass
+            else:
+                load_kw["device_map"] = device
+            m, info = cls.from_pretrained(model_dir, **load_kw)
+            if "device_map" not in load_kw and device not in (None, "cpu"):
+                m = m.to(device)
         except (ValueError, KeyError, OSError) as e:
             errs.append(f"{n}: {str(e)[:300]}")
             continue

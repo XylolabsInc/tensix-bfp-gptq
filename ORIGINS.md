@@ -25,7 +25,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 |---|---|---|---|---|---|
 | `.gitignore` | ours |  | 0 | 0 | ignore patterns |
 | `AGENTS.md` | ours |  | 40 | 0 | instructions for coding agents |
-| `CHANGELOG.md` | ours |  | 126 | 0 | documentation |
+| `CHANGELOG.md` | ours |  | 129 | 0 | documentation |
 | `CLAUDE.md` | ours |  | 0 | 0 | symbolic link to AGENTS.md |
 | `README.md` | ours |  | 218 | 0 | documentation |
 | `assets/xylolabs-lockup-dark.svg` | ours |  | 1 | 0 | Xylolabs' logo, hand-written SVG; no generator script |
@@ -90,7 +90,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `pyproject.toml` | ours |  | 25 | 0 | package metadata |
 | `tensix_bfp/__init__.py` | ours |  | 5 | 1 | package marker |
 | `tensix_bfp/answers.json` | ours |  | 47 | 0 | the answer-check items, written for this repository |
-| `tensix_bfp/answers.py` | ours |  | 389 | 10 | the answer check (answers.json's items, greedy, against the bf16 model) |
+| `tensix_bfp/answers.py` | ours |  | 392 | 10 | the answer check (answers.json's items, greedy, against the bf16 model) |
 | `tensix_bfp/bfp.py` | ours |  | 69 | 1 | TT-NN's bfloat8_b and bfloat4_b rounding in torch, written from TT-NN's documented format and compared with stock ttnn's own packing (`tests/test_ttnn_pack.py`) |
 | `tensix_bfp/chronos3.py` | ours |  | 252 | 7 | Chronos-3 checkpoint export, calibration forward pass and synthetic CC0-1.0 series |
 | `tensix_bfp/cohere_transcribe_v2.py` | ours |  | 298 | 7 | Cohere Transcribe 2.0 and 2.0-Nano portable component exporter |
@@ -143,7 +143,7 @@ counted, duplicates included; "Lines in tt-metal" counts those also found in the
 | `tests/test_packed.py` | ours |  | 269 | 16 |  |
 | `tests/test_qwen4_export.py` | ours |  | 140 | 7 | Qwen4 MoE exporter, INT2-b32 PLE packing, and grid tests |
 | `tests/test_shard_names.py` | ours |  | 141 | 9 | shard names that leave their directory, and cache-style snapshots |
-| `tests/test_ttnn_pack.py` | ours |  | 150 | 14 | bfp.py and packed.py against stock ttnn's packer; the checker on global linears, extra matrices, conflicting formats and a cache-style snapshot |
+| `tests/test_ttnn_pack.py` | ours |  | 162 | 16 | bfp.py and packed.py against stock ttnn's packer; the checker on global linears, extra matrices, conflicting formats and a cache-style snapshot |
 | `tests/test_zimage_baseline.py` | ours |  | 109 | 1 | Host tests for the Z-Image-Turbo baseline scoring |
 | `tests/test_zimage_calibration.py` | ours |  | 130 | 3 | Host tests for Z-Image-Turbo Gram capture, scoring and resume checks |
 | `tools/pack_tensix.py` | ours |  | 84 | 6 | packs a checkpoint with `ttnn.as_tensor` and checks the round trip; applies a declared `qkv_row_order`; checks every declared section through `packed.py`'s `declared_tensors`; names each cache file by the matrix it packs |
