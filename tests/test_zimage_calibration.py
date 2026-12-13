@@ -36,7 +36,13 @@ def test_resumed_gram_preserves_rows_and_sum(tmp_path, factors):
     uninterrupted = Site(65, factors=False, device="cpu")
     uninterrupted.add(first)
     uninterrupted.add(second)
-    torch.testing.assert_close(final.gram, uninterrupted.gram, rtol=0, atol=0)
+    if factors:
+        torch.testing.assert_close(final.gram, uninterrupted.gram, rtol=0, atol=0)
+    else:
+        # The fp32_lower encoding stores the lower triangle and mirrors it on reload, while BLAS
+        # addmm_ can differ by 1 ULP between symmetric off-diagonal entries on some CPU kernels.
+        torch.testing.assert_close(final.gram.tril(), uninterrupted.gram.tril(), rtol=0, atol=0)
+        torch.testing.assert_close(final.gram, final.gram.T, rtol=0, atol=0)
     assert (final.rows, final.calls, final.progress) == (14, 2, 2)
 
 
