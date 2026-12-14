@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 Xylolabs
+# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
 """Kandinsky-ImageSR-2.0 baked 1-step visual DiT BFP exporter.
 
 Calibrates the 2D linear weights inside `visual_transformer_blocks.*` (`self_attention.to_query`,

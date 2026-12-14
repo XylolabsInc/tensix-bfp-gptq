@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 Xylolabs
+# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
 """Maxwell MoE (maxwell_moe, Maxwell-V1-Flash): a data-free BFP export, one layer at a time.
 
 Each decoder layer holds GQA attention with a block-sparse indexer, two mHC (manifold

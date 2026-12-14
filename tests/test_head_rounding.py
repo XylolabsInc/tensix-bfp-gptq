@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 Xylolabs
+# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
 """The LM head is rounded as the options say, like every layer projection: `--method` picks plain
 GPTQ or the exponent search for bfloat4_b, `--bfp8` picks round to nearest, the exponent search or
 GPTQ for bfloat8_b, and GPTQ off rounds to nearest. A tiny random Llama model on a CPU; the

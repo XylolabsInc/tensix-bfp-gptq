@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 Xylolabs
+# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
 """The calibration and evaluation texts, fetched once into a local directory.
 
   English   WikiText-2 (raw, Salesforce/wikitext, config wikitext-2-raw-v1) from the Hugging Face

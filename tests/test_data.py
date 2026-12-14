@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 Xylolabs
+# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
 """The data module's bookkeeping, without network: every fetch job has a recorded hash, the extra
 texts stay out of the default fetch and check, and every config names only known texts."""
 

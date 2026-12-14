@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 Xylolabs
+# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
 """Ministral 3's BF16 release (Mistral3ForConditionalGeneration: language_model.model.* and
 language_model.lm_head.weight beside a vision tower) as a text-only Ministral3ForCausalLM
 checkpoint (model.*, lm_head.weight), every kept tensor byte for byte, for the export's

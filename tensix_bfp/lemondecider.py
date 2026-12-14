@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 Xylolabs
+# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
 """LemonDecider-4B-preview (hybrid Gated DeltaNet + non-causal Full Attention) BFP exporter.
 
 Quantizes the language-model 2D linear matrices onto exact block-16 bfloat8_b / bfloat4_b grids

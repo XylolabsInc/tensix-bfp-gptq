@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 Xylolabs
+# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
 """The packed checkpoint format: tile byte layout, bit-exact round trips, the checks, and the
 pack, verify and unpack commands (torch and safetensors only)."""
 

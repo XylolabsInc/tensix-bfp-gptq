@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 Xylolabs
+# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
 """Ming-Image-0.2-Design text-to-image bundle exporter.
 
 Writes the bundle tensix-runner loads for `bailingmm_moe_v2_lite`: the tokenizer, the fixed-shift

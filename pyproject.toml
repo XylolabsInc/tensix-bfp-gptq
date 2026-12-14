@@ -10,7 +10,7 @@ readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.11"
-authors = [{ name = "Xylolabs" }]
+authors = [{ name = "Jiyong Youn (Xylolabs Inc.)" }]
 keywords = ["quantization", "gptq", "tenstorrent", "tensix", "ttnn", "block floating point"]
 classifiers = [
   "Programming Language :: Python :: 3",

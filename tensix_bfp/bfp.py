@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 Xylolabs
+# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
 """Block floating point (BFP) rounding as TT-NN stores bfloat8_b and bfloat4_b tensors.
 
 A block is 16 consecutive values along the last dimension. The block shares one 8-bit exponent,

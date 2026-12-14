@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 Xylolabs
+# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
 """Check Z-Image-Turbo quantization in PyTorch against the paired Diffusers BF16 reference."""
 
 import argparse

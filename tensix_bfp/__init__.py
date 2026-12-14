@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 Xylolabs
+# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
 """BFP4 and BFP8 (TT-NN bfloat4_b and bfloat8_b) weight rounding with GPTQ, for Tenstorrent Tensix
 NPUs (Wormhole, Blackhole).
 

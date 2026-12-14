@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 Xylolabs
+# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
 """FLUNG-8B (FlungModel) denoising-trajectory calibration and BFP export.
 
 Quantizes all 210 2D linear weights (204 trunk matrices across 34 FlungBlocks + 6 conditioning and

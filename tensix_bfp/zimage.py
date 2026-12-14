@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 Xylolabs
+# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
 """Export the pinned Z-Image-Turbo bundle with portable TT-NN tile payloads."""
 
 import fcntl

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 Xylolabs
+# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
 """GPTQ onto the BFP grids: results on the grid and no worse than rounding to nearest (torch
 only, CPU)."""
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 Xylolabs
+# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
 """The BFP grids: idempotence, the exponent search, bfloat4_b inside bfloat8_b, and directed edge
 vectors frozen from TT-NN (torch only; the live TT-NN comparison is skipped without ttnn)."""
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 Xylolabs
+# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
 """Measure the paired Diffusers baselines and apply the Q4_K_M gate to the frozen Z-Image suite."""
 
 import argparse

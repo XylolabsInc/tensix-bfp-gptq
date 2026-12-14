@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 Xylolabs
+# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
 """Tests for GR00T-N1.7-3B matrix classification, Spectral-Gram CD calibration, and export."""
 
 import json
