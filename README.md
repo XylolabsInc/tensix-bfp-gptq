@@ -1,15 +1,30 @@
-<div align="center">
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/xylolabs-lockup-dark.svg">
+    <img src="assets/xylolabs-lockup.svg" alt="Xylolabs" width="360">
+  </picture>
+</p>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/xylolabs-lockup-dark.svg">
-  <img src="assets/xylolabs-lockup.svg" alt="Xylolabs" height="40">
-</picture>
+<h1 align="center">tensix-bfp-gptq</h1>
 
-# tensix-bfp-gptq
+<p align="center"><b>GPTQ to BFP4 and BFP8 for Tenstorrent Tensix</b></p>
 
-[License](LICENSE) · [Python 3.11+](pyproject.toml) · [ttnn 0.83.0](https://github.com/tenstorrent/tt-metal/releases/tag/v0.83.0) · [Hugging Face](https://huggingface.co/Xylolabs)
+<p align="center">
+  <img alt="BFP4 / BFP8: supported" src="https://img.shields.io/badge/BFP4%20%2F%20BFP8-supported-41B9B9">
+  <img alt="GPTQ: supported" src="https://img.shields.io/badge/GPTQ-supported-41B9B9">
+  <img alt="Round to nearest: supported" src="https://img.shields.io/badge/round%20to%20nearest-supported-41B9B9">
+  <img alt="tt-metal packer match: bit for bit" src="https://img.shields.io/badge/tt--metal%20packer%20match-bit%20for%20bit-41B9B9">
+  <img alt="Model families: 26" src="https://img.shields.io/badge/model%20families-26-41B9B9">
+  <br>
+  <img alt="Tenstorrent Tensix" src="https://img.shields.io/badge/Tenstorrent-Tensix-6C3BAA">
+  <img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&amp;logoColor=white">
+  <img alt="PyTorch 2.6+" src="https://img.shields.io/badge/PyTorch-2.6%2B-EE4C2C?logo=pytorch&amp;logoColor=white">
+  <img alt="transformers 5.13+" src="https://img.shields.io/badge/transformers-5.13%2B-FFD21E?logo=huggingface&amp;logoColor=black">
+  <img alt="ttnn 0.83.0" src="https://img.shields.io/badge/ttnn-0.83.0-6C3BAA">
+  <img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-555555">
+</p>
 
-</div>
+[Hugging Face](https://huggingface.co/Xylolabs)
 
 tensix-bfp-gptq quantizes the linear layers of a Hugging Face LLM to TT-NN's block floating point formats,
 `ttnn.bfloat4_b` (BFP4) and `ttnn.bfloat8_b` (BFP8), with GPTQ or round to nearest. The output is a
