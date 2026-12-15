@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
+# Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
 """Unit tests for Cohere-Transcribe-2.0 and 2.0-Nano portable component exporter."""
 
 import json

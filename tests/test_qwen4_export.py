@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
+# Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
 """Host tests for Qwen4 MoE (`qwen4_moe`) config, variant parsing, INT2-b32 PLE packing,
 Jacobi coordinate descent, and end-to-end tiny checkpoint export."""
 

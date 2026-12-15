@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
+# Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
 """Collect Qwen3-TTS projection Gram matrices with the offline float32 speech reference.
 
 TENSIX_SPEECH_ORACLE_PYTHON selects the Python with qwen-tts 0.1.1 and transformers 4.57.3.

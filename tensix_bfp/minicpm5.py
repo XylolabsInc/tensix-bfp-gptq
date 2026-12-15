@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
+# Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
 """MiniCPM5 MoE (`minicpm5_moe`) onto the Tensix grids, one decoder layer at a time.
 
 The checkpoint keeps every routed expert as its own gate, up and down matrix and the gated

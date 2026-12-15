@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
+# Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
 """Export a Hugging Face checkpoint whose linear projections lie on TT-NN's block floating point
 grids (bfloat8_b, bfloat4_b), rounded to nearest or by GPTQ, as bf16 safetensors.
 

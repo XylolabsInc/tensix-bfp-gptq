@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
+# Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
 """NVIDIA-Nemotron-3-Nano-4B (dense Nemotron-H: Mamba-2, attention, ReLU-squared MLP) exporter.
 
 Rounds the decoder's 2D linear matrices onto exact block-16 bfloat8_b / bfloat4_b grids and keeps

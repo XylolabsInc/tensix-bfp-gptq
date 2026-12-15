@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
+# Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
 """GPTQ (Frantar et al., 2022) onto the BFP grids of bfp.py.
 
 GPTQ rounds a weight one input channel (column) at a time and spreads each column's rounding

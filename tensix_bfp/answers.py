@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
+# Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
 """The answer check: fixed prompts with known answers (answers.json), answered greedily by the
 rounded model and by its bf16 original. The rounded model fails only where it gets wrong an
 answer the bf16 model gets right, or where its text is broken on an item the bf16 model gets

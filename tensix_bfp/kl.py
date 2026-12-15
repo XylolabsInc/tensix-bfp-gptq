@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
+# Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
 """KL divergence of an export from its bf16 original, with top-1 agreement and top-5 overlap.
 
   python -m tensix_bfp.kl --config CONFIG.toml --base BASE_DIR --model EXPORT_DIR \\

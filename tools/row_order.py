@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
+# Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
 """Row orders of a fused q/k/v projection, shared by verify_grid.py and pack_tensix.py.
 
 Some exports store the fused projection `self_attn.q_k_v_proj` in the base model's row order, while

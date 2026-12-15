@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
+# Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
 """This package's rounding against TT-NN's own packer (skipped without ttnn): for bfloat4_b and
 bfloat8_b, ttnn.as_tensor rounds a bf16 matrix exactly as bfp() does, values already on the grid
 (plain or exponent-searched) pack unchanged, bfloat4_b values pack unchanged as bfloat8_b, a round

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
+# Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
 """End-to-end export of tiny random Qwen3 and Llama models built in memory (torch and
 transformers, CPU): every rounded matrix on its grid by verify_grid's rule, the manifest and a
 self-contained index written, the export loadable by transformers, and a second run identical."""

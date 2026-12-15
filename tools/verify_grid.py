@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
+# Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
 """Check that every quantized matrix of this checkpoint lies exactly on its block floating-point grid.
 
 The checkpoint stores bf16 values. `quant4.json` names each linear projection's format per layer:

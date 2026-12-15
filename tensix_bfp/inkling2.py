@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
+# Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
 """Inkling-2-Mini / TML-d24-varloop / Tess (inkling2_loop) text-only BFP exporter.
 
 Supports BF16 and NVFP4 upstream checkpoints, strips mtp.* and vision.* tensors, snaps expert

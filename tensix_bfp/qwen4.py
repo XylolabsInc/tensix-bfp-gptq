@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
+# Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
 """Qwen4 MoE (`qwen4_moe`) exporter onto TT-NN's block floating-point grids and optional
 INT2-b32 symmetric PLE packing.
 

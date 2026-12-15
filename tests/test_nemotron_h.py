@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
+# Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
 """The dense Nemotron-H (Nemotron-3-Nano-4B) exporter on a tiny synthetic checkpoint."""
 
 import json

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
+# Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
 """GR00T-N1.7-3B, GR00T-N1.6-3B, GR00T-N1.5-3B, and GR00T-N1-2B calibration and BFP export.
 
 Identifies all quantized 2D transformer linear matrices across the vision encoder, language

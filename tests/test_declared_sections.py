@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
+# Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
 """Every declared section (layers, LM head, global linears, extras) is resolved and packed the same
 way by packed.py and the two check tools; conflicting declarations and exports the packer cannot
 handle are refused."""

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
+# Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
 """Shard names of an index file are untrusted: a name that leaves its directory is refused by every
 tool before anything is read or written outside it, and a cache-style snapshot whose shard files
 are symbolic links still reads."""

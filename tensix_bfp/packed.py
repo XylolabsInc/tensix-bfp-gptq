@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
+# Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
 """Load, check and write packed checkpoints: BFP4 and BFP8 matrices stored as TT-NN tile bytes.
 
 A packed checkpoint stores each quantized matrix as the bytes TT-NN keeps for a bfloat4_b or

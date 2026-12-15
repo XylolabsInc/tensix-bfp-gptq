@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
+# Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
 """Export the Qwen3-TTS talker, residual code predictor and bundled 12 Hz speech tokenizer.
 
 The three stacks share Qwen3's seven projection names. Only the talker's BFP4 variant uses
