@@ -8,7 +8,7 @@
 ### Added
 - Ming-Image-0.2-Design (`ming_image`): BFP8 bundle export (`configs/ming-image-0.2-design.toml`) with the Bailing MoE
   conditioner, Qwen2 connector, DiT and Qwen-Image VAE, for square sides 256, 1024 and 2048. The exporter's `mixed`
-  recipe is checked on the host only, so the config lists it once a device run passes.
+  recipe runs on the host only, so the config lists it once a device run passes.
 - Maxwell-V1-Flash (`maxwell_moe`): data-free export (`configs/maxwell-v1-flash.toml`) with BFP4 routed experts and BFP8
   dense weights for a 32 GB card, a BFP8 control, and `[model] layers` for reduced-layer copies.
 - GLM-4.6V-Flash text decoder (`glm4v_text`): the decoder and LM head without the vision tower
@@ -17,10 +17,10 @@
   from 0.055 to 0.022 and add 112 MB.
 - GigaChat4 (`gigachat4`): GigaChat4-37B-A4B and its base, with BFP4 routed experts rounded to nearest and BFP8 for the
   other projections (`configs/gigachat4-37b-a4b.toml`), the export behind the runner's full-model check. An all-BFP8
-  control does not fit a 32 GB card, and the GPTQ expert recipe is tested only on a tiny checkpoint. The checkpoint is
+  control does not fit a 32 GB card, and the GPTQ expert recipe runs only on a tiny checkpoint. The checkpoint is
   under the Noncommercial License 1.0, so its exports are for noncommercial use only.
 - MiniCPM5 MoE (`minicpm5_moe`): BFP8 export (`configs/minicpm5-15b-a2.5b.toml`) with numbered experts and the gated
-  attention's query split. The exporter's BFP4 routed-expert GPTQ recipe (`all=bfp8,experts=bfp4,gptq`) is tested only
+  attention's query split. The exporter's BFP4 routed-expert GPTQ recipe (`all=bfp8,experts=bfp4,gptq`) runs only
   on a tiny checkpoint, so the config lists it once a real export passes the KL and answer checks.
 - Z-Image-Turbo (`z_image_turbo`): BFP8 bundle export (`configs/z-image-turbo.toml`) with the tokenizer, scheduler,
   Qwen3 caption encoder, diffusion transformer and BF16 VAE decoder; a mixed recipe with activation-order GPTQ on the MLP
@@ -28,7 +28,7 @@
   Q4_K_M baseline (`tensix_bfp.zimage_quality`, `tensix_bfp.zimage_baseline`).
 - NVIDIA-Nemotron-3-Nano-4B (`nemotron_h`): BFP8 export rounded to nearest (`configs/nemotron-3-nano-4b.toml`),
   keeping the vocabulary tables, norms and SSM tensors in BF16; routed-expert checkpoints are refused. The exporter's
-  `bfp4` variant (Mamba `in_proj` and MLP `up_proj`/`down_proj` in BFP4 with Spectral-Gram CD) is tested only on a
+  `bfp4` variant (Mamba `in_proj` and MLP `up_proj`/`down_proj` in BFP4 with Spectral-Gram CD) runs only on a
   tiny checkpoint, so the config lists it once a real export passes the KL and answer checks.
 - granite-embedding-748m-vision-r2 (`granite_vision`): text encoder, SigLIP2 vision tower and Q-Former export
   (`configs/granite-embedding-748m-vision-r2.toml`).
@@ -158,7 +158,7 @@
 - `tests/test_packed.py`, and a check in `tests/test_ttnn_pack.py` that the packed bytes are the
   ones TT-NN writes to its weight cache.
 - `DEVELOPMENT.md`, how the repository is developed and how a release is reviewed before it is
-  published, and `ORIGINS.md`, where every file comes from.
+  published.
 
 ### Changed
 

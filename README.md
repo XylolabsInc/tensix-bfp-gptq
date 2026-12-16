@@ -363,7 +363,7 @@ python tests/test_ttnn_pack.py   # the ttnn tests alone
 
 ## License
 
-Apache-2.0 ([LICENSE](LICENSE)). [ORIGINS.md](ORIGINS.md) lists each file's source.
+Apache-2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)).
 
 ## Trademarks
 
