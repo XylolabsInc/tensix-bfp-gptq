@@ -1,11 +1,15 @@
 # Changelog
 
 ## Unreleased
+
 ### Fixed
+
 - Fixed `Lfm3RotaryEmbedding` `device` constructor compatibility in `tensix_bfp/export.py`, guarded optional
   `accelerate` handling in `tensix_bfp/answers.py`, and converted `tests/test_ttnn_pack.py` pack checks to run
   in-process to avoid UMD subprocess lock deadlocks when a device is open.
+
 ### Added
+
 - Ming-Image-0.2-Design (`ming_image`): BFP8 bundle export (`configs/ming-image-0.2-design.toml`) with the Bailing MoE
   conditioner, Qwen2 connector, DiT and Qwen-Image VAE, for square sides 256, 1024 and 2048. The exporter's `mixed`
   recipe runs on the host only, so the config lists it once a device run passes.
@@ -66,9 +70,11 @@
   check tools read the policy tile records.
 
 ### Changed
+
 - The `ttnn` extra pins ttnn 0.83.0, and the README's simulator steps use tt-metal v0.83.0 and SFPI 7.96.0.
 
 ### Fixed
+
 - `tools/verify_grid.py` and `tools/pack_tensix.py` copied without `packed.py` and `row_order.py` name the
   files they need instead of stopping with a `ModuleNotFoundError`.
 - `answers` refuses a verdict when the main reference run lacks a selected item.
