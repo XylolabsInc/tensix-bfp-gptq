@@ -39,10 +39,11 @@ GPTQ (Frantar et al., 2022) quantizes one input channel at a time and propagates
 Requires Python 3.11+ (`ttnn` extra requires Python 3.12 on Linux x86_64 with glibc 2.34+, plus a card or `ttsim` v1.16.0 and SFPI 7.96.0; see [docs/reference.md](docs/reference.md#ttsim-and-sfpi-setup)).
 
 ```sh
-pip install .            # torch, safetensors, transformers, tokenizers, accelerate
-pip install ".[ttnn]"    # adds ttnn 0.83.0 for tools/pack_tensix.py and ttnn tests
-pip install ".[test]"    # pytest
+./scripts/install.sh         # creates .venv with tensix-bfp-gptq and pytest (add --ttnn on Linux x86_64)
+source .venv/bin/activate
 ```
+
+Or install directly into an existing environment (`pip install .`, `pip install ".[ttnn]"`, `pip install ".[test]"`).
 
 ## Quick start
 
@@ -77,6 +78,25 @@ Variant syntax, packed tile wire format, reproduction pins, and evaluation flags
 pytest                           # ttnn tests skip without ttnn or a chip
 python tests/test_ttnn_pack.py   # ttnn packer tests alone
 ```
+
+## Quickstart for Agents
+
+Non-interactive install, lint, and test loop (no Tenstorrent card required; see [AGENTS.md](AGENTS.md)):
+
+```sh
+# 1. Create venv, install editable package, and run unit tests
+./scripts/install.sh --check
+source .venv/bin/activate
+
+# 2. Lint and verify formatting
+ruff check . && ruff format --check .
+
+# 3. Verify bit-exact BFP grid and packed export round-trip (requires .[ttnn] + card or ttsim)
+python tests/test_ttnn_pack.py
+```
+
+- Any edit to `bfp.py`, `gptq.py`, `export.py`, `packed.py`, or `tools/` must pass `tests/test_ttnn_pack.py` against `ttnn` in addition to the Torch unit tests.
+- Never alter default quantization parameters for existing variants (`--method`, `--bfp8`, damping, calibration slicing); keep published exports reproducible.
 
 ## License
 
