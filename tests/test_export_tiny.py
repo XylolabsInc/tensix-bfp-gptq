@@ -526,6 +526,25 @@ def test_export(setup, tmp_path, family, variant):
     assert on_grid(q, v.of("attn_qkv", 0))
 
 
+@pytest.mark.parametrize("family", ["qwen3", "llama"])
+def test_cpu_load_without_accelerate(setup, family, monkeypatch):
+    """CPU loading must not request a device map when Accelerate is absent."""
+    from transformers import AutoModelForCausalLM
+
+    _, _, models = setup
+    load = AutoModelForCausalLM.from_pretrained
+
+    def load_on_cpu(*args, **kwargs):
+        assert "device_map" not in kwargs
+        return load(*args, **kwargs)
+
+    monkeypatch.setitem(sys.modules, "accelerate", None)
+    monkeypatch.setattr(AutoModelForCausalLM, "from_pretrained", load_on_cpu)
+    model, name = answers.load_hf(models[family], "cpu")
+    assert name == "AutoModelForCausalLM"
+    assert model.device.type == "cpu"
+
+
 def test_deterministic(setup, tmp_path):
     base, data, models = setup
     spec = "all=bfp4,lm_head=bf16,gptq"
@@ -623,6 +642,7 @@ def test_lfm3_export(tmp_path, omni, variant):
         rope = decoder.config.rope_parameters["full_attention"]
         assert rope["rope_type"] == "proportional"
         freq = decoder.model.rotary_emb.full_attention_inv_freq
+        assert freq.device == decoder.device == torch.device("cpu")
         assert torch.count_nonzero(freq[freq.numel() // 2 :]) == 0
     gate = prefix + "layers.1.self_attn.gate_proj.weight"
     assert torch.equal(base.model.layers[1].self_attn.g_proj.weight, weights[gate])

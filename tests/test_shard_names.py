@@ -4,7 +4,6 @@
 tool before anything is read or written outside it, and a cache-style snapshot whose shard files
 are symbolic links still reads."""
 
-import importlib.util
 import json
 import os
 import subprocess
@@ -19,7 +18,6 @@ from tensix_bfp import packed
 
 ROOT = Path(__file__).resolve().parents[1]
 INDEX = "model.safetensors.index.json"
-HAS_TTNN = importlib.util.find_spec("ttnn") is not None
 BAD = ["../outside.safetensors", "ABSOLUTE", "sub/x.safetensors", "a\\b.safetensors", "..", "x.bin"]
 
 
@@ -148,7 +146,6 @@ def test_verify_grid_refuses(tmp_path, name):
     assert snapshot(tmp_path) == before
 
 
-@pytest.mark.skipif(not HAS_TTNN, reason="ttnn is not installed")
 @pytest.mark.parametrize("name", BAD)
 def test_pack_tensix_refuses(tmp_path, name):
     w = tmp_path / "w"

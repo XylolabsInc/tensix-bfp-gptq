@@ -8,19 +8,25 @@ the tile bytes ttnn writes.
 
 Also runs as a script (python tests/test_ttnn_pack.py), for an environment without pytest."""
 
+import io
 import json
-import subprocess
+import runpy
 import sys
 import tempfile
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import torch
 from safetensors.torch import save_file
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+ROOT = Path(__file__).resolve().parents[1]
+with patch.object(sys, "path", [str(ROOT), *sys.path]):
+    from tensix_bfp.bfp import EXP_OFFSETS, bfp, bfp_search, bfp_weight
+    from tensix_bfp.packed import decode, encode
 
-from tensix_bfp.bfp import EXP_OFFSETS, bfp, bfp_search, bfp_weight  # noqa: E402
-from tensix_bfp.packed import decode, encode  # noqa: E402
+    pack_main = runpy.run_path(str(ROOT / "tools/pack_tensix.py"))["main"]
 
 try:
     import ttnn
@@ -51,40 +57,21 @@ if __name__ != "__main__":
         )
 
 
-import contextlib
-import importlib.util
-import io
-from types import SimpleNamespace
-
-
-def _run_pack_tensix(tool, *args):
-    """Run tools/pack_tensix.py in-process so TT-NN shares the parent process HAL on silicon."""
-    spec = importlib.util.spec_from_file_location("_pack_tensix_mod", str(tool))
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    out_buf, err_buf = io.StringIO(), io.StringIO()
-    old_argv = sys.argv
-    sys.argv = [str(tool), *[str(a) for a in args]]
-    rc = 0
-    try:
-        with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
-            ret = mod.main()
-            rc = 0 if ret is None else int(ret)
-    except SystemExit as exc:
-        if isinstance(exc.code, int):
-            rc = exc.code
-        elif exc.code:
-            err_buf.write(str(exc.code) + "\n")
-            rc = 1
-    except Exception:
-        import traceback
-        err_buf.write(traceback.format_exc())
-        rc = 1
-    finally:
-        sys.argv = old_argv
-    return SimpleNamespace(returncode=rc, stdout=out_buf.getvalue(), stderr=err_buf.getvalue())
-
 FORMATS = (("bfp4", 3), ("bfp8", 7))
+
+
+def _run_pack_tensix(directory, *args):
+    """Share TT-NN's HAL. A subprocess can block on the chip held by this process."""
+    out, err = io.StringIO(), io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        try:
+            rc = pack_main([str(directory), *args])
+        except SystemExit as exc:
+            if not isinstance(exc.code, str):
+                raise
+            print(exc.code, file=err)
+            rc = 1
+    return SimpleNamespace(returncode=rc, stdout=out.getvalue(), stderr=err.getvalue())
 
 
 def dtype(fmt):
@@ -165,7 +152,6 @@ def test_dram_round_trip():
 
 
 def test_checker_covers_numbered_experts_and_quantized_head():
-    tool = Path(__file__).resolve().parents[1] / "tools/pack_tensix.py"
     for fmt, valid, bad in [("bfp4", 1.25, 1.125), ("bfp8", 1.015625, 1.0078125)]:
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
@@ -191,7 +177,7 @@ def test_checker_covers_numbered_experts_and_quantized_head():
                 if broken:
                     tensors[head_name][0, 0] = bad
                 save_file(tensors, str(directory / "weights.safetensors"))
-                result = _run_pack_tensix(tool, str(directory), "--layers", "0")
+                result = _run_pack_tensix(directory, "--layers", "0")
                 assert result.returncode == int(broken), result.stdout + result.stderr
                 assert "5 matrices packed with TT-NN" in result.stdout
                 if broken:
@@ -199,7 +185,6 @@ def test_checker_covers_numbered_experts_and_quantized_head():
 
 
 def test_checker_covers_bare_fused_experts():
-    tool = Path(__file__).resolve().parents[1] / "tools/pack_tensix.py"
     for fmt, valid, bad in [("bfp4", 1.25, 1.125), ("bfp8", 1.015625, 1.0078125)]:
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
@@ -215,7 +200,7 @@ def test_checker_covers_bare_fused_experts():
                 if broken:
                     tensors[key][1, 0, 0] = bad
                 save_file(tensors, str(directory / "weights.safetensors"))
-                result = _run_pack_tensix(tool, str(directory))
+                result = _run_pack_tensix(directory)
                 assert result.returncode == int(broken), result.stdout + result.stderr
                 assert "2 matrices packed with TT-NN" in result.stdout
                 if broken:
@@ -223,7 +208,6 @@ def test_checker_covers_bare_fused_experts():
 
 
 def test_checker_covers_global_linears():
-    tool = Path(__file__).resolve().parents[1] / "tools/pack_tensix.py"
     name = "model.per_layer_model_projection.weight"
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)
@@ -244,7 +228,7 @@ def test_checker_covers_global_linears():
             if broken:
                 tensors[name][0, 0] = 1.125
             save_file(tensors, str(directory / "weights.safetensors"))
-            result = _run_pack_tensix(tool, str(directory))
+            result = _run_pack_tensix(directory)
             assert result.returncode == int(broken), result.stdout + result.stderr
             assert "2 matrices packed with TT-NN" in result.stdout
             if broken:
@@ -253,7 +237,6 @@ def test_checker_covers_global_linears():
 
 def test_checker_reads_a_cache_style_snapshot():
     """The shard files of a Hugging Face cache snapshot are links to ../../blobs/<hash>."""
-    tool = Path(__file__).resolve().parents[1] / "tools/pack_tensix.py"
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp) / "models--m"
         snapshot = base / "snapshots" / "rev"
@@ -276,13 +259,12 @@ def test_checker_reads_a_cache_style_snapshot():
         (snapshot / "model.safetensors.index.json").write_text(
             json.dumps({"weight_map": weight_map})
         )
-        result = _run_pack_tensix(tool, str(snapshot))
+        result = _run_pack_tensix(snapshot)
         assert result.returncode == 0, result.stdout + result.stderr
         assert "2 matrices packed with TT-NN" in result.stdout
 
 
 def test_checker_covers_extra_matrices_and_refuses_conflicts():
-    tool = Path(__file__).resolve().parents[1] / "tools/pack_tensix.py"
     name = "model.extra_matrix.weight"
     head = "lm_head.weight"
     with tempfile.TemporaryDirectory() as tmp:
@@ -304,7 +286,7 @@ def test_checker_covers_extra_matrices_and_refuses_conflicts():
 
         def run():
             (directory / "quant4.json").write_text(json.dumps(manifest))
-            return _run_pack_tensix(tool, str(directory))
+            return _run_pack_tensix(directory)
 
         result = run()  # the head declared twice with one format counts once
         assert result.returncode == 0, result.stdout + result.stderr

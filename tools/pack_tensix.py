@@ -34,7 +34,6 @@ import os
 import sys
 
 import torch
-import ttnn
 from safetensors import safe_open
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -49,8 +48,6 @@ except ModuleNotFoundError as e:
         f"ERROR: {e.name}.py is missing: this script needs packed.py (tensix_bfp/packed.py) and "
         "row_order.py (tools/row_order.py) of github.com/XylolabsInc/tensix-bfp-gptq beside it"
     ) from None
-
-DTYPES = {"bfp4": ttnn.bfloat4_b, "bfp8": ttnn.bfloat8_b}
 
 
 def quantized_weights(manifest, weight_map, layers=None):
@@ -76,7 +73,7 @@ def index_weight_map(model_dir):
         raise SystemExit(f"ERROR: {e}") from None
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("model_dir", nargs="?", default=".")
     ap.add_argument(
@@ -91,10 +88,10 @@ def main():
     ap.add_argument(
         "--as",
         dest="as_fmt",
-        choices=sorted(DTYPES),
+        choices=packed_checkpoint.BLOCK_FORMATS,
         help="pack every matrix in this format instead",
     )
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     return max(check_component(str(d), a) for d in packed_checkpoint.component_dirs(a.model_dir))
 
 
@@ -105,7 +102,10 @@ def check_component(d, a):
     config = row_order.load_config(d, order)
     weight_map = index_weight_map(d)
     want = set(a.layers.split(",")) if a.layers else None
-    weights = list(quantized_weights(manifest, weight_map, want))
+    try:
+        weights = list(quantized_weights(manifest, weight_map, want))
+    except ValueError as e:
+        raise SystemExit(f"ERROR: {e}") from None
     records = None
     if manifest.get("model") == "RLDX-1.1-FT-GR1":
         try:
@@ -122,6 +122,10 @@ def check_component(d, a):
                 and name.startswith("backbone.qwen_model.model.language_model.layers.")
             ):
                 raise SystemExit(f"ERROR: {name} requires bfp8 or bf16")
+    # Invalid checkpoints can be rejected without initializing a second HAL in a CLI process.
+    import ttnn
+
+    dtypes = {"bfp4": ttnn.bfloat4_b, "bfp8": ttnn.bfloat8_b}
     if a.cache_dir:
         os.makedirs(a.cache_dir, exist_ok=True)
     device = ttnn.open_device(device_id=0) if a.device else None
@@ -144,7 +148,7 @@ def check_component(d, a):
                 cache = cache_file(a.cache_dir, tag, w, use) if a.cache_dir else None
                 t = ttnn.as_tensor(
                     w,
-                    dtype=DTYPES[use],
+                    dtype=dtypes[use],
                     layout=ttnn.TILE_LAYOUT,
                     device=device,
                     memory_config=ttnn.DRAM_MEMORY_CONFIG if device else None,
