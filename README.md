@@ -10,15 +10,16 @@
 
 <h1 align="center">tensix-bfp-gptq</h1>
 
-<p align="center"><b>GPTQ quantization to BFP4 and BFP8 for Tenstorrent Tensix</b></p>
+Quantize Hugging Face model weights to BFP4 or BFP8 for Tenstorrent Tensix. [Prepare the model and calibration data](#quick-start), then export Qwen3-4B.
 
-<p align="center">
-  <a href="https://huggingface.co/Xylolabs">Hugging Face</a> ·
-  <a href="docs/models.md">Supported models (26 families)</a> ·
-  <a href="docs/reference.md">Reference &amp; calibration</a>
-</p>
+```sh
+python -m tensix_bfp.export --config configs/qwen3-4b.toml --model Qwen3-4B --out Qwen3-4B-BFP4 \
+  --variant all=bfp4,lm_head=bf16,gptq
+```
 
-Quantizes Hugging Face model linear layers to TT-NN's block floating-point formats (`ttnn.bfloat4_b` / BFP4 and `ttnn.bfloat8_b` / BFP8) using GPTQ or round to nearest. Exports land as bf16 safetensors whose weights already sit on the Tensix tile grid, so `ttnn` packs them without re-quantizing and `transformers` evaluates the exact same weights.
+The packed BFP4 export of Qwen3-4B agreed with BF16 on [89.30%](https://huggingface.co/Xylolabs/Qwen3-4B-Tenstorrent-Tensix/blob/021c5b8b357854f29c16801de88cc08b7dcb3f25/BENCHMARKS.md#L9) of top-token predictions across English and Korean text from WikiText-2 and Korean Wikipedia, with and without the chat template.
+
+[Hugging Face collection](https://huggingface.co/collections/Xylolabs/tenstorrent-tensix-bfp4-bfp8-6b043e4d8a67f2e9f58155cb) · [Xylolabs](https://xylolabs.com)
 
 ## Format and method
 
