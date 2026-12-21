@@ -17,7 +17,7 @@
   <a href="docs/"><img src="https://img.shields.io/badge/docs-read-007ec6" alt="Documentation"></a>
 </p>
 
-Quantize Hugging Face model weights to BFP4 or BFP8 for Tenstorrent Tensix. [Prepare the model and calibration data](#quick-start), then export Qwen3-4B.
+Quantize Hugging Face model weights to BFP4 or BFP8 for Tenstorrent Tensix. [Prepare the model and calibration data](#export-a-model), then export Qwen3-4B.
 
 ```sh
 python -m tensix_bfp.export --config configs/qwen3-4b.toml --model Qwen3-4B --out Qwen3-4B-BFP4 \
@@ -34,18 +34,66 @@ TT-NN computes `x @ W` with `W` transposed to `[in, out]`. Each 16-element tile 
 
 GPTQ (Frantar et al., 2022) quantizes one input channel at a time and propagates error across remaining columns. For BFP4, the default `exp` method also tries one exponent step lower per block and keeps the smaller error. Weights stay exact in `ttnn.as_tensor`, `tt-transformers --use_hf_rope`, and `tt-metal` demos at matching dtypes (`tt-transformers` without `--use_hf_rope` and `tt-forge`'s `experimental_weight_dtype` re-quantize them).
 
-## Install
+## Quickstart (for agents)
 
-Requires Python 3.11+ (`ttnn` extra requires Python 3.12 on Linux x86_64 with glibc 2.34+, plus a card or `ttsim` v1.16.0 and SFPI 7.96.0; see [docs/reference.md](docs/reference.md#ttsim-and-sfpi-setup)).
+The CPU path needs no Tenstorrent card.
 
 ```sh
-./scripts/install.sh         # creates .venv with tensix-bfp-gptq and pytest (add --ttnn on Linux x86_64)
+uname -sm                  # any OS for the CPU path; Linux x86_64 for the ttnn extra
+python3 --version          # Python 3.11 or newer; 3.12 for the ttnn extra
+uv --version               # uv 0.9.8 or newer
+ldd --version | head -1    # glibc 2.34 or newer (ttnn extra only)
+df -Pk . | awk 'NR==2 {print ($4 >= 4194304) ? "disk-ok" : "need 4 GiB"}'   # disk-ok
+ls /dev/tenstorrent        # needs the device: one node per chip (0 1 2 3 by-id on a QuietBox 2)
+```
+
+Install `main` with pinned versions (CPU build of PyTorch):
+
+```sh
+git clone --depth 1 https://github.com/XylolabsInc/tensix-bfp-gptq
+cd tensix-bfp-gptq
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python --torch-backend cpu -e ".[test]" \
+  torch==2.16.0 transformers==5.27.1 safetensors==0.8.0 tokenizers==0.23.3 \
+  accelerate==1.16.0 pytest==9.2.0 ruff==0.17.8
 source .venv/bin/activate
 ```
 
-Or install directly into an existing environment (`pip install .`, `pip install ".[ttnn]"`, `pip install ".[test]"`).
+Drop `--torch-backend cpu` to get the CUDA build; `tensix_bfp.export` picks `cuda:0` when PyTorch sees a GPU (`--device` overrides it).
 
-## Quick start
+Smoke test: round a fixed 64x64 tensor to BFP4 and hash the result.
+
+```sh
+python -c "import hashlib, torch; from tensix_bfp.bfp import bfp; w = ((torch.arange(4096) * 2654435761 % 65521) - 32760).float().reshape(64, 64) / 1024; print(hashlib.sha256(bfp(w, 3).numpy().tobytes()).hexdigest())"
+# d239e3fe520c8c2bc73b5a0ca506cb98f999974b05031330bfd6567d970f3e2b
+```
+
+Needs the device: a Tenstorrent card, or ttsim v1.16.0 and SFPI 7.96.0 set up as in [docs/reference.md](docs/reference.md#ttsim-and-sfpi-setup). Linux x86_64 with Python 3.12 only.
+
+```sh
+./scripts/install.sh --ttnn      # adds ttnn==0.83.0 to .venv
+python tests/test_ttnn_pack.py   # bfp() against ttnn's own packer, plus a device DRAM round trip
+```
+
+Common failures:
+
+- `AttributeError: module 'torch._C' has no attribute '_dlpack_exchange_api'` → another PyTorch's `lib/` is on `LD_LIBRARY_PATH` (CUDA containers set this); `unset LD_LIBRARY_PATH`.
+- `No module named pip` → uv venvs ship without pip; install with `uv pip install --python .venv/bin/python ...`.
+- `install.sh: --ttnn requires Linux x86_64 with Python 3.12.` → run the ttnn steps on a Linux x86_64 host.
+- `ttnn is not installed: skipped` from `tests/test_ttnn_pack.py` → install the `ttnn` extra.
+- `ttnn sees no Tenstorrent card or simulator: skipped (...)` → export `TT_METAL_SIMULATOR` as in docs/reference.md, or run on a card.
+
+Outputs: the environment in `.venv/`, calibration texts in `$TENSIX_BFP_DATA` (default `~/.cache/tensix_bfp/data`), exports and packed checkpoints in the directories passed as `--out` and to `packed pack`, answer files at each `--out` path, and downloaded wheels in uv's cache (`uv cache dir`).
+
+### Slow start (for humans)
+
+tensix-bfp-gptq rounds the linear-layer weights of a Hugging Face model to the BFP4 or BFP8 grid TT-NN uses on Tensix and writes a bf16 safetensors checkpoint that TT-NN packs as it is. Quantization runs on a CPU or a CUDA GPU; only the ttnn checks need a card or ttsim.
+
+1. `./scripts/install.sh` creates `.venv` and installs the package with pytest. `--check` also runs the tests; `--ttnn` adds `ttnn` 0.83.0 (Linux x86_64, Python 3.12). To use an existing environment instead, run `pip install .`, `pip install ".[ttnn]"` or `pip install ".[test]"`.
+2. `source .venv/bin/activate`, then follow [Export a model](#export-a-model): fetch the calibration texts, export, check the grid, pack, evaluate.
+3. [docs/reference.md](docs/reference.md) has the variant syntax, the packed tile format and the ttsim setup; [docs/models.md](docs/models.md) lists every config. [AGENTS.md](AGENTS.md) has the rules for changing the code.
+
+## Export a model
 
 ```sh
 # 1. Fetch calibration texts (WikiText-2 + Korean Wikipedia extracts)
@@ -77,26 +125,8 @@ Variant syntax, packed tile wire format, reproduction pins, and evaluation flags
 ```sh
 pytest                           # ttnn tests skip without ttnn or a chip
 python tests/test_ttnn_pack.py   # ttnn packer tests alone
-```
-
-## Quickstart for Agents
-
-Non-interactive install, lint, and test loop (no Tenstorrent card required; see [AGENTS.md](AGENTS.md)):
-
-```sh
-# 1. Create venv, install editable package, and run unit tests
-./scripts/install.sh --check
-source .venv/bin/activate
-
-# 2. Lint and verify formatting
 ruff check . && ruff format --check .
-
-# 3. Verify bit-exact BFP grid and packed export round-trip (requires .[ttnn] + card or ttsim)
-python tests/test_ttnn_pack.py
 ```
-
-- Any edit to `bfp.py`, `gptq.py`, `export.py`, `packed.py`, or `tools/` must pass `tests/test_ttnn_pack.py` against `ttnn` in addition to the Torch unit tests.
-- Never alter default quantization parameters for existing variants (`--method`, `--bfp8`, damping, calibration slicing); keep published exports reproducible.
 
 ## License
 
