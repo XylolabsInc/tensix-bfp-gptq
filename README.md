@@ -89,7 +89,7 @@ Outputs: the environment in `.venv/`, calibration texts in `$TENSIX_BFP_DATA` (d
 
 tensix-bfp-gptq rounds the linear-layer weights of a Hugging Face model to the BFP4 or BFP8 grid TT-NN uses on Tensix and writes a bf16 safetensors checkpoint that TT-NN packs as it is. Quantization runs on a CPU or a CUDA GPU; only the ttnn checks need a card or ttsim.
 
-1. `./scripts/install.sh` creates `.venv` and installs the package with pytest. `--check` also runs the tests; `--ttnn` adds `ttnn` 0.83.0 (Linux x86_64, Python 3.12). To use an existing environment instead, run `pip install .`, `pip install ".[ttnn]"` or `pip install ".[test]"`.
+1. `./scripts/install.sh` creates `.venv` and installs the package with pytest and ruff. `--check` also runs the tests; `--ttnn` adds `ttnn` 0.83.0 (Linux x86_64, Python 3.12). To use an existing environment instead, run `pip install .`, `pip install ".[ttnn]"` or `pip install ".[test]"`.
 2. `source .venv/bin/activate`, then follow [Export a model](#export-a-model): fetch the calibration texts, export, check the grid, pack, evaluate.
 3. [docs/reference.md](docs/reference.md) has the variant syntax, the packed tile format and the ttsim setup; [docs/models.md](docs/models.md) lists every config. [AGENTS.md](AGENTS.md) has the rules for changing the code.
 
