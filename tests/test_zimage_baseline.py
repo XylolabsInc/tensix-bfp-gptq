@@ -131,7 +131,9 @@ def test_each_group_uses_its_own_noise_floor(saved_scores):
         if row["size"] == 256 and row["seed"] == 42:
             row["clip_gap"] = 0.021
     report = make_report(run, baselines, variants, sizes)
-    verdict = report["variants"]["mixed"]["sizes"]["256"]["seeds"]["42"]["q4_k_m_gate"]["mean_clip_gap"]
+    verdict = report["variants"]["mixed"]["sizes"]["256"]["seeds"]["42"]["q4_k_m_gate"][
+        "mean_clip_gap"
+    ]
     assert verdict["passed"] and verdict["maximum"] == pytest.approx(0.023)
     assert report["variants"]["mixed"]["passed"]
 
@@ -165,7 +167,8 @@ def test_recompute_uses_saved_cases_without_overwriting_source(saved_scores, tmp
     report = read_json(output)
     assert report["schema"] == 2 and report["q4_k_m_gate"]["passed"]
     assert (
-        report["q4_k_m_gate"]["recomputed_from"]["report_sha256"] == hashlib.sha256(original).hexdigest()
+        report["q4_k_m_gate"]["recomputed_from"]["report_sha256"]
+        == hashlib.sha256(original).hexdigest()
     )
     assert report["comparisons"]["q4_k_m"]["cases"] == baselines["q4_k_m"]
     assert report["variants"]["mixed"]["cases"] == variants["mixed"]
