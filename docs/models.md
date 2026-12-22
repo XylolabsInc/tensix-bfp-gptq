@@ -3,7 +3,7 @@
 
 # Supported models and family recipes
 
-All 26 model families and configs shipped under `configs/`.
+All 27 model families and configs shipped under `configs/`.
 
 | Config `family` | Models | Configs |
 |---|---|---|
@@ -24,6 +24,7 @@ All 26 model families and configs shipped under `configs/`.
 | `gigachat4` | GigaChat4-37B-A4B and base (BFP4 routed experts with BFP8 projections; Noncommercial License 1.0) | `gigachat4-37b-a4b` |
 | `maxwell_moe` | Maxwell MoE (mHC, sigmoid routing with expert bias, shared expert; data-free rounding, `[model] layers` for a reduced copy) | `maxwell-v1-flash` |
 | `gr00t` | NVIDIA GR00T-N1.7-3B, N1.6-3B, N1.5-3B, and N1-2B (VLA policies) | `gr00t-n17-3b`, `gr00t-n16-3b`, `gr00t-n15-3b`, `gr00t-n1-2b` |
+| `rldx` | RLDX-1.1 fine-tuned for GR-1 (robot policy, BFP8 and mixed BFP4) | `rldx-1.1-ft-gr1` |
 | `flung` | FLUNG-8B (flow-matching Text-DiT) | `flung-8b` |
 | `inkling2_loop` | Inkling-2-Mini and TML-d24-varloop (recurrent MoE) | `inkling-2-mini`, `tml-d24-varloop` |
 | `cohere_transcribe_v2` | Cohere Transcribe 2.0 and 2.0-Nano (Conformer ASR + alignment) | `cohere-transcribe-2.0`, `cohere-transcribe-2.0-nano` |

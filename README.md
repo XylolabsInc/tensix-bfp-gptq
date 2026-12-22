@@ -118,7 +118,7 @@ Variant syntax, packed tile wire format, reproduction pins, and evaluation flags
 
 ## Supported models
 
-26 model families under `configs/`: Qwen3, Qwen2.5, Qwen3.5/3.8, Qwen4 MoE, Gemma 4, Llama 3.x, Ministral 3, LFM3, GLM-4.6V-Flash, MiniCPM5 MoE, GigaChat4, Maxwell MoE, Nemotron-H, FLUNG-8B, Inkling-2, LemonDecider, Granite Embedding Vision, Whisper, Cohere Transcribe 2.0, Qwen3-TTS, Chronos-3, GR00T, Z-Image-Turbo, Ming-Image, and Kandinsky ImageSR 2.0. See [docs/models.md](docs/models.md) for the full config table and per-family export workflows.
+27 model families under `configs/`: Qwen3, Qwen2.5, Qwen3.5/3.8, Qwen4 MoE, Gemma 4, Llama 3.x, Ministral 3, LFM3, GLM-4.6V-Flash, MiniCPM5 MoE, GigaChat4, Maxwell MoE, Nemotron-H, FLUNG-8B, Inkling-2, LemonDecider, Granite Embedding Vision, Whisper, Cohere Transcribe 2.0, Qwen3-TTS, Chronos-3, GR00T, RLDX-1.1, Z-Image-Turbo, Ming-Image, and Kandinsky ImageSR 2.0. See [docs/models.md](docs/models.md) for the full config table and per-family export workflows.
 
 ## Tests
 
