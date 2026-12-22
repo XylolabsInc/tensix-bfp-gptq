@@ -83,7 +83,7 @@ def summary(names, rows):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--config", required=True)
-    ap.add_argument("--base", required=True, help="the bf16 checkpoint")
+    ap.add_argument("--base", required=True, help="the original checkpoint")
     ap.add_argument("--model", required=True, help="the export")
     ap.add_argument("--device", default="cuda:0" if torch.cuda.is_available() else "cpu")
     ap.add_argument("--data", help="the directory of the evaluation texts (tensix_bfp.data)")

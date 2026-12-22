@@ -415,8 +415,11 @@ def weights_check(sd, model_dir, tok_dir):
     config = d / "config.json"
     raw = json.loads(config.read_text()) if config.is_file() else {}
     is_lfm3 = raw.get("model_type") in ("lfm3", "lfm3_omni")
+    is_raon = raw.get("model_type") == "raon1_mini"
     if is_lfm3:
         from .export import lfm3_native_name
+    if is_raon:
+        from .raon1 import decode_mxfp8
     wm, ref = weight_map(d), weight_map(tok)
     by_file = {}
     for k, f in wm.items():
@@ -442,7 +445,12 @@ def weights_check(sd, model_dir, tok_dir):
                 compared += 1
                 if to_ref:
                     with safe_open(str(tok / ref[k]), framework="pt") as o:
-                        differ += not torch.equal(o.get_tensor(k).to(v.dtype), v)
+                        original = o.get_tensor(k)
+                    if is_raon and original.dtype == torch.float8_e4m3fn:
+                        scale = k + "_scale_inv"
+                        with safe_open(str(tok / ref[scale]), framework="pt") as o:
+                            original = decode_mxfp8(original, o.get_tensor(scale))
+                    differ += not torch.equal(original.to(v.dtype), v)
     if wrong:
         raise SystemExit(f"{d}: {len(wrong)} loaded tensors differ from the export's: {wrong[:5]}")
     unknown = [k for k in absent if not ALLOWED_MISSING.search(k)]
@@ -622,10 +630,13 @@ def load_hf(model_dir, device):
         return model, type(model).__name__
 
     errs = []
+    is_raon = raw.get("model_type") == "raon1_mini"
     for n in ("AutoModelForCausalLM", "AutoModelForImageTextToText"):
         cls = getattr(tf, n)
         try:
             load_kw = {"dtype": torch.bfloat16, "output_loading_info": True}
+            if is_raon:
+                load_kw.update(trust_remote_code=True, local_files_only=True)
             try:
                 import accelerate  # noqa: F401
             except ImportError:
@@ -648,6 +659,8 @@ def load_hf(model_dir, device):
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
             continue
+        if is_raon:
+            m.set_mxfp8_moe_backend("dequantize")
         print(f"answers: {model_dir} loaded as {type(m).__name__}", file=sys.stderr, flush=True)
         gcfg = getattr(m, "generation_config", None)
         if gcfg is not None and getattr(gcfg, "stop_strings", None):
@@ -669,6 +682,9 @@ def host_run(model_dir, tok_dir, device, max_new=None, only=None, thinking=False
     if export:
         export_files_clean(model_dir)
     m, cls = load_hf(model_dir, device)
+    if m.config.model_type == "raon1_mini":
+        enable_thinking = chat_kwargs(tok_dir, s, thinking).get("enable_thinking")
+        m.set_reasoning_effort("none" if enable_thinking is False else None)
     checked = weights_check(m.state_dict(), model_dir, tok_dir) if export else None
     dev = next(m.parameters()).device
     state = {"manual": False}

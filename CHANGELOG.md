@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- Raon-1-mini (`raon1_mini`) exports MXFP8 experts to BF16 safetensors on BFP4 and BFP8 grids.
+  Loading and scoring use the model's `dequantize` MoE backend.
+
 ### Fixed
 
 - Earlier versions of the Inkling-2 exporter could not read the published checkpoints.

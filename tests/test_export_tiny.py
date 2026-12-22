@@ -26,6 +26,33 @@ ROOT = Path(__file__).resolve().parents[1]
 WORDS = [f"w{i}" for i in range(200)]
 
 
+def test_raon1_tiny_rda_partial_block(tmp_path):
+    from tensix_bfp import raon1
+
+    name = "model.layers.0.self_attn.rda_w_proj.weight"
+    w = torch.randn(40, 32, generator=torch.Generator().manual_seed(3))
+    q = raon1._round_bf16(w, "bfp8", None, "exp", "rtn", "cpu")
+    assert q.shape == w.shape and q.dtype == torch.bfloat16
+    assert on_grid(q[:32], "bfp8")
+    assert on_grid(torch.cat((q[32:], torch.zeros_like(q[32:]))), "bfp8")
+
+    shard = "layers-00.safetensors"
+    save_file({name: q}, tmp_path / shard)
+    (tmp_path / "model.safetensors.index.json").write_text(
+        json.dumps({"weight_map": {name: shard}})
+    )
+    (tmp_path / "quant4.json").write_text(
+        json.dumps({"layers": {"0": {"self_attn.rda_w_proj": {"format": "bfp8"}}}})
+    )
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "tools/verify_grid.py"), str(tmp_path)],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "1 matrices checked, 0 off the grid" in result.stdout
+
+
 @pytest.mark.parametrize("experts", ["bfp8", "bfp4"])
 def test_gigachat4_tiny_export(tmp_path, experts):
     from safetensors.torch import load_file, save_file

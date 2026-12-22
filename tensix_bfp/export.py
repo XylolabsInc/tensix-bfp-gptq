@@ -427,6 +427,18 @@ class Lfm3Family(Family):
         return (a_in, a_out, mid, f_in, f_out, out) if parts else out
 
 
+class Raon1Family(Family):
+    def config(self, hf_dir):
+        from transformers import AutoConfig
+
+        return AutoConfig.from_pretrained(
+            str(Path(hf_dir).resolve()), trust_remote_code=True, local_files_only=True
+        )
+
+    def rotary(self, cfg):
+        return None  # Raon's MLA uses NoPE.
+
+
 ATTENTION = {
     "self_attn.q_proj": Proj("attn_qkv", "in"),
     "self_attn.k_proj": Proj("attn_qkv", "in"),
@@ -437,6 +449,36 @@ DENSE_MLP = {
     "mlp.gate_proj": Proj("mlp_gate_up", "mlp"),
     "mlp.up_proj": Proj("mlp_gate_up", "mlp"),
     "mlp.down_proj": Proj("mlp_down", "down"),
+}
+RAON1_LINEARS = {
+    **{
+        f"self_attn.{name}": Proj("attn_qkv", "self_attn")
+        for name in (
+            "q_proj",
+            "k_proj",
+            "v_proj",
+            "q_a_proj",
+            "kv_a_proj_with_mqa",
+            "g_proj",
+            "b_proj",
+            "rda_w_proj",
+            "f_a_proj",
+        )
+    },
+    **{
+        f"self_attn.{name}": Proj("attn_qkv", f"self_attn.{name}")
+        for name in ("q_b_proj", "kv_b_proj", "f_b_proj")
+    },
+    "self_attn.o_proj": Proj("attn_o", "self_attn.o_proj"),
+    **{
+        f"{prefix}.{name}": Proj(group, f"{prefix}.{site}")
+        for prefix in ("mlp", "moe.shared_experts")
+        for name, group, site in (
+            ("gate_proj", "mlp_gate_up", "gate_proj"),
+            ("up_proj", "mlp_gate_up", "gate_proj"),
+            ("down_proj", "mlp_down", "down_proj"),
+        )
+    },
 }
 ZIMAGE_LINEARS = {
     "attention.to_q": Proj("attn_qkv", "in"),
@@ -530,6 +572,13 @@ FAMILIES = {
     # Ministral 3 (text-only copy): Llama's tensors, YaRN rotary, an untied head
     "ministral3": Family(
         "ministral3", "model.", 0.0, {**ATTENTION, **DENSE_MLP}, LLAMA_GROUPS, bos_first=True
+    ),
+    "raon1_mini": Raon1Family(
+        "raon1_mini",
+        "model.",
+        0.0,
+        RAON1_LINEARS,
+        (*LLAMA_GROUPS, "experts_gate_up", "experts_down"),
     ),
     # Qwen3 dense: Llama's projections, a per-head q_norm and k_norm inside the attention
     "qwen3": Family("qwen3", "model.", 0.0, {**ATTENTION, **DENSE_MLP}, LLAMA_GROUPS),
@@ -1226,7 +1275,7 @@ def export(
     device="cpu",
     data_dir=None,
     method="exp",
-    bfp8="rtn",
+    bfp8=None,
     manifest_format=2,
     tf32=True,
     *family_args,
@@ -1237,6 +1286,8 @@ def export(
     hessians=None,
 ):
     """Write the export of variant `spec` of the checkpoint in model_dir to out_dir."""
+    if bfp8 is None:
+        bfp8 = cfg["quant"].get("bfp8", "rtn") if cfg["model"]["family"] == "raon1_mini" else "rtn"
     if hessians is not None and cfg["model"]["family"] != "z_image_turbo":
         raise ValueError("--hessians is only used for Z-Image-Turbo")
     if family_args:
@@ -1340,6 +1391,22 @@ def export(
 
         set_tf32(device, tf32)
         return export_minicpm5(
+            cfg,
+            model_dir,
+            out_dir,
+            spec,
+            device,
+            data_dir,
+            method,
+            bfp8,
+            manifest_format,
+            source_revision,
+        )
+    if cfg["model"]["family"] == "raon1_mini":
+        from .raon1 import export_raon1
+
+        set_tf32(device, tf32)
+        return export_raon1(
             cfg,
             model_dir,
             out_dir,
@@ -1491,8 +1558,8 @@ def main(argv=None):
     ap.add_argument("--hessians", help="completed Z-Image-Turbo calibration capture directory")
     ap.add_argument(
         "--source-revision",
-        help="Hugging Face source commit for a Chronos-3, LFM3, Z-Image-Turbo, MiniCPM5 MoE or "
-        "GigaChat4 export",
+        help="Hugging Face source commit for Chronos-3, LFM3, Z-Image-Turbo, MiniCPM5 MoE, "
+        "Raon-1-mini, or GigaChat4",
     )
     ap.add_argument(
         "--method",
@@ -1502,10 +1569,9 @@ def main(argv=None):
     )
     ap.add_argument(
         "--bfp8",
-        default="rtn",
         choices=["rtn", "exp", "gptq"],
-        help="bfloat8_b projections: to nearest (default), to nearest with the exponent search, "
-        "or GPTQ (with a gptq variant)",
+        help="bfloat8_b projections: to nearest, to nearest with the exponent search, or GPTQ "
+        "(with a gptq variant). Defaults to rtn unless the Raon-1-mini config sets [quant] bfp8.",
     )
     ap.add_argument(
         "--manifest-format",

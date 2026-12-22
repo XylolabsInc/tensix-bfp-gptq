@@ -3,7 +3,7 @@
 
 # Supported models and family recipes
 
-All 27 model families and configs shipped under `configs/`.
+All 28 model families and configs shipped under `configs/`.
 
 | Config `family` | Models | Configs |
 |---|---|---|
@@ -21,6 +21,7 @@ All 27 model families and configs shipped under `configs/`.
 | `qwen3_tts` | Qwen3-TTS 12 Hz (speech synthesis) | `qwen3-tts-12hz-0.6b-customvoice`, `qwen3-tts-12hz-1.7b-customvoice`, `qwen3-tts-12hz-1.7b-voicedesign`, `qwen3-tts-12hz-0.6b-base`, `qwen3-tts-12hz-1.7b-base` |
 | `qwen4_moe` | Qwen4 MoE (mHC, PLE, sigmoid GDN, routed and shared experts) | `qwen4-35b-a3b` |
 | `minicpm5_moe` | MiniCPM5 MoE (gated attention; 160 routed experts with correction bias and shared expert; BFP8; BFP4 routed-expert recipe runs on a tiny checkpoint) | `minicpm5-15b-a2.5b` |
+| `raon1_mini` | KRAFTON/Raon-1-mini (BFP4 GPTQ for routed gate and up in layers 4–20, BFP8 for other projections, BF16 output) | `raon-1-mini` |
 | `gigachat4` | GigaChat4-37B-A4B and base (BFP4 routed experts with BFP8 projections; Noncommercial License 1.0) | `gigachat4-37b-a4b` |
 | `maxwell_moe` | Maxwell MoE (mHC, sigmoid routing with expert bias, shared expert; data-free rounding, `[model] layers` for a reduced copy) | `maxwell-v1-flash` |
 | `gr00t` | NVIDIA GR00T-N1.7-3B, N1.6-3B, N1.5-3B, and N1-2B (VLA policies) | `gr00t-n17-3b`, `gr00t-n16-3b`, `gr00t-n15-3b`, `gr00t-n1-2b` |
