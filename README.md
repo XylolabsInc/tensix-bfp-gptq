@@ -28,6 +28,28 @@ The packed BFP4 export of Qwen3-4B agreed with BF16 on [89.30%](https://huggingf
 
 [Hugging Face collection](https://huggingface.co/collections/Xylolabs/tenstorrent-tensix-bfp4-bfp8-6b043e4d8a67f2e9f58155cb) · [Xylolabs](https://xylolabs.com)
 
+## How to start with agents
+
+Start Claude Code, Codex, Gemini CLI or another coding agent in an empty folder and paste this:
+
+```text
+Set up https://github.com/XylolabsInc/tensix-bfp-gptq for me.
+1. Read its README.md and AGENTS.md, then follow "Quickstart (for agents)" in the README.
+2. Run the prerequisite checks and tell me what is missing before you install anything.
+3. Follow the quickstart with the release it names: use the CPU build of PyTorch.
+4. Run the smoke test. It should end with:
+   the SHA-256 in the README's smoke test
+5. Show me the real output, say whether it matches, and list what you installed and where.
+Ask me before you use sudo, install or load a driver, or open a card.
+```
+
+Then ask for what you need, for example:
+
+- "Quantize Qwen3-0.6B to BFP4 with GPTQ and compare its KL with plain rounding."
+- "Export the result as a packed folder for tensix-runner."
+
+Everything here runs on a CPU, and a GPU makes exports faster. Only the `ttnn` checks need a Tenstorrent card, and the agent asks before it opens one. [AGENTS.md](AGENTS.md) has the build, test and safety rules for working on the code.
+
 ## Format and method
 
 TT-NN computes `x @ W` with `W` transposed to `[in, out]`. Each 16-element tile row shares one 8-bit exponent (the max of the 16), plus sign and mantissa with an explicit leading 1: 3 mantissa bits for BFP4 (4.5 bits per weight) and 7 for BFP8 (8.5 bits per weight). `tensix_bfp.bfp.bfp()` matches `tt-metal`'s host packer bit-for-bit.
