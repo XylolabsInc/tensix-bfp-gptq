@@ -553,6 +553,156 @@ def test_export(setup, tmp_path, family, variant):
     assert on_grid(q, v.of("attn_qkv", 0))
 
 
+def tiny_qwen35_moe(d, numbered):
+    """A two-layer Qwen3.5 MoE checkpoint: one Gated DeltaNet and one attention layer, the experts
+    stacked as transformers writes them or numbered as some fine-tunes store them."""
+    from transformers.models.qwen3_5_moe import modeling_qwen3_5_moe as hf
+    from transformers.models.qwen3_5_moe.configuration_qwen3_5_moe import Qwen3_5MoeTextConfig
+
+    torch.manual_seed(1)
+    text = dict(
+        vocab_size=256,
+        hidden_size=64,
+        num_hidden_layers=2,
+        num_attention_heads=4,
+        num_key_value_heads=2,
+        head_dim=16,
+        linear_num_key_heads=8,
+        linear_num_value_heads=16,
+        linear_key_head_dim=8,
+        linear_value_head_dim=4,
+        moe_intermediate_size=32,
+        shared_expert_intermediate_size=32,
+        num_experts=6,
+        num_experts_per_tok=2,
+        layer_types=["linear_attention", "full_attention"],
+        max_position_embeddings=256,
+        tie_word_embeddings=False,
+    )
+    model = hf.Qwen3_5MoeForCausalLM(Qwen3_5MoeTextConfig(**text)).to(torch.bfloat16)
+    state = {}
+    for k, w in model.state_dict().items():
+        k = k.replace("model.", "model.language_model.", 1) if k.startswith("model.") else k
+        prefix, routed, last = k.rpartition("mlp.experts.")
+        if routed:
+            w = torch.randn_like(w.float()).mul(0.05).bfloat16()
+        if routed and numbered:
+            for e, x in enumerate(w):
+                named = {"down_proj": {"down_proj": x}}.get(last) or dict(
+                    zip(("gate_proj", "up_proj"), x.chunk(2), strict=True)
+                )
+                for n, y in named.items():
+                    state[f"{prefix}mlp.experts.{e}.{n}.weight"] = y.clone()
+        else:
+            state[k] = w.clone()
+    # an expert that the router never picks
+    state["model.language_model.layers.0.mlp.gate.weight"][5] = 0
+    save_file(state, d / "model.safetensors")
+    model.config.save_pretrained(d)
+    raw = json.loads((d / "config.json").read_text())
+    config = {
+        "model_type": "qwen3_5_moe",
+        "architectures": ["Qwen3_5MoeForConditionalGeneration"],
+        "text_config": raw,
+        "tie_word_embeddings": False,
+    }
+    (d / "config.json").write_text(json.dumps(config))
+    tokenizer_json(d / "tokenizer.json")
+    return state
+
+
+@pytest.mark.parametrize("numbered", [False, True])
+@pytest.mark.parametrize("variant", ["all=bfp8,lm_head=bf16", "all=bfp4,ab=bfp4,lm_head=bf16,gptq"])
+def test_qwen35_moe_export(setup, tmp_path, variant, numbered):
+    base, data, _ = setup
+    src = tmp_path / "src"
+    src.mkdir()
+    original = tiny_qwen35_moe(src, numbered)
+    family = E.FAMILIES["qwen3_5_moe"]
+    out = run(base, data, {"qwen3_5_moe": src}, "qwen3_5_moe", variant, tmp_path / "out")
+    r = subprocess.run(
+        [sys.executable, str(ROOT / "tools/verify_grid.py"), str(out)],
+        capture_output=True,
+        text=True,
+    )
+    # five GDN projections or four of attention, three of the shared expert, two expert stacks
+    assert r.returncode == 0 and "19 matrices checked, 0 off the grid" in r.stdout, (
+        r.stdout + r.stderr
+    )
+    v = E.parse(variant, family, 0.1)
+    man = json.loads((out / "quant4.json").read_text())
+    wm = answers.export_files_clean(out)
+    from safetensors.torch import load_file
+
+    got = {k: w for f in set(wm.values()) for k, w in load_file(out / f).items()}
+    prefix = "model.language_model.layers."
+    for i in ("0", "1"):
+        for name, proj in {**family.linears, **family.experts}.items():
+            key = f"{prefix}{i}.{name}" + ("" if name in family.experts else ".weight")
+            if key in got:
+                assert man["layers"][i][name] == {
+                    "format": v.of(proj.group, int(i)),
+                    "online": False,
+                }
+    assert man["layers"]["0"]["mlp.shared_expert_gate"]["format"] == "bf16"
+    router = prefix + "0.mlp.gate.weight"
+    assert torch.equal(got[router], original[router])
+    # the stacked experts are close to the original ones, whichever way those were stored
+    raw = {k: w for k, w in original.items() if k.startswith(prefix + "1.")}
+    stacked = family.native(raw)
+    for name, shape in (("gate_up_proj", (6, 64, 64)), ("down_proj", (6, 64, 32))):
+        key = f"{prefix}1.mlp.experts.{name}"
+        assert got[key].shape == shape and got[key].dtype == torch.bfloat16
+        limit = 0.01 if "gptq" not in variant else 0.35
+        assert E.rel(stacked[key].float(), got[key].float()) < limit
+    assert not any(".experts.0." in k for k in got)
+
+    # transformers loads the export, as the KL and answer checks do
+    m, _ = answers.load_hf(out, "cpu")
+    assert answers.weights_check(m.state_dict(), out, src)["differ_from_bf16"] > 0
+
+
+def test_qwen35_moe_refusals(setup, tmp_path):
+    base, data, _ = setup
+    family = E.FAMILIES["qwen3_5_moe"]
+    for spec in ("all=bfp8,router=bfp8", "all=bfp8,router@0=bfp8"):
+        with pytest.raises(ValueError, match="router stays bf16"):
+            E.parse(spec, family, 0.1)
+    state = tiny_qwen35_moe(tmp_path, True)
+    raw = {
+        k: w
+        for k, w in state.items()
+        if k != "model.language_model.layers.0.mlp.experts.3.up_proj.weight"
+    }
+    with pytest.raises(ValueError, match="missing"):
+        family.native(raw)
+    config_path = tmp_path / "config.json"
+    raw_config = json.loads(config_path.read_text())
+    raw_config["text_config"]["num_experts"] = 8
+    config_path.write_text(json.dumps(raw_config))
+    md = E.Model(E.load_config(config(base, "qwen3_5_moe")), tmp_path, "cpu", data)
+    with pytest.raises(ValueError, match="6 experts, the config says 8"):
+        md.raw_layer(0)
+
+
+def test_qwen35_moe_experts_follow_transformers(setup, tmp_path):
+    """The recorded forward gives the module's own output, and each expert's Hessian counts the tokens sent to it."""
+    base, data, _ = setup
+    tiny_qwen35_moe(tmp_path, False)
+    cfg = E.load_config(config(base, "qwen3_5_moe"))
+    with torch.no_grad():
+        md = E.Model(cfg, tmp_path, "cpu", data)
+        raw = md.raw_layer(1)
+        h = torch.randn(1, 40, 64)
+        m = md.build(1, {k: x.float() for k, x in raw.items()})
+        want, picks = m.mlp(h), m.mlp.gate(h.view(-1, 64))[2]
+        m = E.patch(md.build(1, {k: x.float() for k, x in raw.items()}))
+        hessians = [Hessian(32) for _ in range(6)]
+        md.fam.patch_experts(m, hessians)
+        torch.testing.assert_close(m.mlp(h), want, atol=0.02, rtol=0.02)
+    assert [x.n for x in hessians] == [int((picks == e).sum()) for e in range(6)]
+
+
 @pytest.mark.parametrize("family", ["qwen3", "llama"])
 def test_cpu_load_without_accelerate(setup, family, monkeypatch):
     """CPU loading must not request a device map when Accelerate is absent."""

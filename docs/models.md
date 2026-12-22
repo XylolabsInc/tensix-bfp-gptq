@@ -3,7 +3,7 @@
 
 # Supported models and family recipes
 
-All 28 model families and configs shipped under `configs/`.
+All 29 model families and configs shipped under `configs/`.
 
 | Config `family` | Models | Configs |
 |---|---|---|
@@ -11,6 +11,7 @@ All 28 model families and configs shipped under `configs/`.
 | `qwen2` | Qwen2.5 (q, k and v biases kept as stored) | `qwen25-7b` |
 | `glm4v_text` | GLM-4.6V-Flash text decoder (BFP4 with BFP8 fused gate/up and BFP8 q/k/v, down_proj in layers 0-2; BFP8 control via `--variant all=bfp8,lm_head=bf16`) | `glm46v-flash` |
 | `qwen3_5` | Qwen3.5 / Qwen3.8 dense (Gated DeltaNet and gated attention) | `qwen35-0.8b`, `qwen35-4b`, `qwen35-9b`, `qwen38-27b`, `arete-27b` |
+| `qwen3_5_moe` | Qwen3.5 / Qwen3.6 MoE (the dense family's mixers, routed experts and a shared expert; stacked or numbered experts, written stacked) | `qwen-agentworld-35b-a3b`, `kat-coder-v2.5-dev` |
 | `lfm3` | LFM3-1.7B and LFM3-Omni-2B text decoder (Transformers 5.25.0+) | `lfm3-1.7b`, `lfm3-omni-2b-text` |
 | `gemma4` | Gemma 4 E2B, E4B, 31B | `gemma4-e2b`, `gemma4-e2b-qat`, `gemma4-e4b`, `gemma4-31b` |
 | `gemma4_unified` | Gemma 4 12B | `gemma4-12b` |

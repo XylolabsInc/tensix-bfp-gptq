@@ -1,0 +1,20 @@
+[model]
+name = "kat-coder-v2.5-dev"
+family = "qwen3_5_moe"
+source = "Kwaipilot/KAT-Coder-V2.5-Dev"
+
+[calib]
+texts = ["calib_en", "calib2_en", "calib_ko", "calib2_ko"]
+tokens = 65536
+seq = 1024
+
+[eval]
+chunks = 2
+formats = ["raw", "chat"]
+
+[quant]
+damp = 0.1
+variants = [
+  "all=bfp8,lm_head=bf16",
+  "all=bfp4,ab=bfp4,lm_head=bf16,gptq",
+]

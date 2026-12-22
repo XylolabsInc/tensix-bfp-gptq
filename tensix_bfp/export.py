@@ -15,7 +15,8 @@ projections are then rounded with those Hessians and written out, and the calibr
 moves on through the original layer.
 
 A VARIANT is a comma list: GROUP=FMT for the family's groups (attn_qkv, attn_o, mlp_gate_up,
-mlp_down, lm_head; Qwen3.5 adds gdn_in, gdn_out and ab), all=FMT (every group), mix=FMT (the
+mlp_down, lm_head; Qwen3.5 adds gdn_in, gdn_out and ab; its MoE has shared_gate_up, shared_down,
+moe_gate_up and moe_down for the MLP), all=FMT (every group), mix=FMT (the
 token mixers), mlp=FMT (the MLP), GROUP@LAYERS=FMT (those layers only, LAYERS as 36-39+50), gptq,
 and damp=X. Formats: bf16, bfp8, bfp4. Unnamed groups stay bf16, Qwen3.5's ab group bfp8.
 
@@ -31,6 +32,7 @@ The output directory holds:
 
 import argparse
 import json
+import re
 import shutil
 import time
 import tomllib
@@ -93,6 +95,7 @@ class Family:
     rope_per_type: bool = False  # one rotary embedding per layer type
     bos_first: bool = False  # every real input starts with the begin-of-sequence token
     embed: str = "embed_tokens"
+    experts: dict = field(default_factory=dict)  # stacked [experts, out, in] tensor name -> Proj
 
     def site_norm(self, site):
         return {"in": self.in_norm, "mlp": self.mlp_norm}.get(site)
@@ -439,6 +442,71 @@ class Raon1Family(Family):
         return None  # Raon's MLA uses NoPE.
 
 
+class Qwen35MoeFamily(Family):
+    """Qwen3.5 / Qwen3.6 MoE: the dense family's token mixers, routed experts stored as one 3-D tensor
+    per projection, and one shared expert. The router stays bf16."""
+
+    def config(self, hf_dir):
+        from transformers.models.qwen3_5_moe.configuration_qwen3_5_moe import Qwen3_5MoeTextConfig
+
+        cfg = Qwen3_5MoeTextConfig.from_pretrained(hf_dir)
+        cfg._attn_implementation = "sdpa"
+        return cfg
+
+    def layer(self, cfg, i):
+        from transformers.models.qwen3_5_moe import modeling_qwen3_5_moe as hf
+
+        with torch.device("meta"):
+            return hf.Qwen3_5MoeDecoderLayer(cfg, i)
+
+    def rotary(self, cfg):
+        from transformers.models.qwen3_5_moe import modeling_qwen3_5_moe as hf
+
+        return hf.Qwen3_5MoeTextRotaryEmbedding(cfg)
+
+    def native(self, raw):
+        """A layer's tensors with numbered experts stacked as transformers stacks them."""
+        pattern = re.compile(r"(.*\.mlp\.experts\.)(\d+)\.(gate|up|down)_proj\.weight")
+        parts, out = {}, {}
+        for k, w in raw.items():
+            if m := pattern.fullmatch(k):
+                parts.setdefault(m[1], {}).setdefault(int(m[2]), {})[m[3]] = w
+            else:
+                out[k] = w
+        for prefix, experts in parts.items():
+            if sorted(experts) != list(range(len(experts))) or any(
+                len(e) != 3 for e in experts.values()
+            ):
+                raise ValueError(f"{prefix}: expert numbers or projections are missing")
+            es = [experts[e] for e in range(len(experts))]
+            out[prefix + "gate_up_proj"] = torch.stack(
+                [torch.cat((e["gate"], e["up"])) for e in es]
+            )
+            out[prefix + "down_proj"] = torch.stack([e["down"] for e in es])
+        return out
+
+    @staticmethod
+    def patch_experts(m, hessians):
+        """The routed experts as bf16 matmuls with float32 accumulation; hessians[e] gets the inputs
+        of expert e's down projection, from the tokens routed to it."""
+        x = m.mlp.experts
+        gate_up, down = x.gate_up_proj.data.bfloat16(), x.down_proj.data.bfloat16()
+
+        def forward(h, index, weights):
+            out = torch.zeros_like(h, dtype=torch.float32)
+            for e in index.unique().tolist():
+                token, slot = torch.where(index == e)
+                g, u = (h[token].bfloat16() @ gate_up[e].T).float().chunk(2, dim=-1)
+                a = x.act_fn(g) * u
+                hessians[e].add(a)
+                y = (a.bfloat16() @ down[e].T).float()
+                out.index_add_(0, token, y * weights[token, slot, None].float())
+            return out
+
+        x.forward = forward
+        x.gate_up_proj = x.down_proj = None
+
+
 ATTENTION = {
     "self_attn.q_proj": Proj("attn_qkv", "in"),
     "self_attn.k_proj": Proj("attn_qkv", "in"),
@@ -508,6 +576,15 @@ WHISPER_LINEARS.update(
     }
 )
 
+QWEN35_MIXERS = {
+    "linear_attn.in_proj_qkv": Proj("gdn_in", "in"),
+    "linear_attn.in_proj_z": Proj("gdn_in", "in"),
+    "linear_attn.in_proj_a": Proj("ab", "in"),
+    "linear_attn.in_proj_b": Proj("ab", "in"),
+    "linear_attn.out_proj": Proj("gdn_out", "out"),
+    **ATTENTION,
+}
+
 FAMILIES = {
     "chronos3": Family(
         "chronos3",
@@ -534,16 +611,36 @@ FAMILIES = {
         "qwen3_5",
         "model.language_model.",
         1.0,
-        {
-            "linear_attn.in_proj_qkv": Proj("gdn_in", "in"),
-            "linear_attn.in_proj_z": Proj("gdn_in", "in"),
-            "linear_attn.in_proj_a": Proj("ab", "in"),
-            "linear_attn.in_proj_b": Proj("ab", "in"),
-            "linear_attn.out_proj": Proj("gdn_out", "out"),
-            **ATTENTION,
-            **DENSE_MLP,
-        },
+        {**QWEN35_MIXERS, **DENSE_MLP},
         groups=("gdn_in", "gdn_out", "attn_qkv", "attn_o", "mlp_gate_up", "mlp_down", "lm_head"),
+    ),
+    # Qwen3.5 / Qwen3.6 MoE: the same mixers, routed experts and a shared expert
+    "qwen3_5_moe": Qwen35MoeFamily(
+        "qwen3_5_moe",
+        "model.language_model.",
+        1.0,
+        {
+            **QWEN35_MIXERS,
+            "mlp.shared_expert.gate_proj": Proj("shared_gate_up", "mlp"),
+            "mlp.shared_expert.up_proj": Proj("shared_gate_up", "mlp"),
+            "mlp.shared_expert.down_proj": Proj("shared_down", "down"),
+            "mlp.shared_expert_gate": Proj("router", "mlp"),
+        },
+        groups=(
+            "gdn_in",
+            "gdn_out",
+            "attn_qkv",
+            "attn_o",
+            "shared_gate_up",
+            "shared_down",
+            "moe_gate_up",
+            "moe_down",
+            "lm_head",
+        ),
+        experts={
+            "mlp.experts.gate_up_proj": Proj("moe_gate_up", "mlp"),
+            "mlp.experts.down_proj": Proj("moe_down", "experts"),
+        },
     ),
     "lfm3": Lfm3Family(
         "lfm3",
@@ -616,7 +713,7 @@ FAMILIES["gemma4_unified"] = replace(FAMILIES["gemma4"], name="gemma4_unified")
 # variant shorthands: name -> the groups it sets
 SHORTHANDS = {
     "mix": ("gdn_in", "gdn_out", "conv_in", "conv_out", "attn_qkv", "attn_o", "attn_gate"),
-    "mlp": ("mlp_gate_up", "mlp_down"),
+    "mlp": ("mlp_gate_up", "mlp_down", "shared_gate_up", "shared_down", "moe_gate_up", "moe_down"),
 }
 
 
@@ -754,6 +851,11 @@ def parse(spec, fam, damp):
             v.damp = float(val)
         else:
             raise ValueError(f"variant item {item!r} ({fam.name}: groups {fam.groups})")
+    routed = [f for groups, _, f, _ in v.layers if "router" in groups] + [
+        v.fmt.get("router", "bf16")
+    ]
+    if fam.experts and any(f != "bf16" for f in routed):
+        raise ValueError(f"{fam.name}: the router stays bf16")
     return v
 
 
@@ -786,6 +888,7 @@ class Model:
         self.dim = self.hf.hidden_size
         self.data_dir = Path(data_dir) if data_dir else datamod.default_dir()
         self._rope = {}
+        self.stacked = set()  # the checkpoint's numbered expert tensors, written as stacks instead
 
     def rope(self, t, i=0):
         """cos/sin for T = t positions, for layer i's type where the family has one per type."""
@@ -938,7 +1041,18 @@ class Model:
     def raw_layer(self, i):
         """Layer i's checkpoint tensors ('layers.i....') without those its module does not take."""
         drop = tuple(f"layers.{i}.{u}" for u in self.fam.unused(self.hf, i))
-        return {k: v for k, v in self.ckpt.raw_layer(i).items() if not k.startswith(drop)}
+        raw = {k: v for k, v in self.ckpt.raw_layer(i).items() if not k.startswith(drop)}
+        if not self.fam.experts:
+            return raw
+        out = self.fam.native(raw)
+        for n in self.fam.experts:
+            count = len(out[f"layers.{i}.{n}"])
+            if count != self.hf.num_experts:
+                raise ValueError(
+                    f"layer {i}: {count} experts, the config says {self.hf.num_experts}"
+                )
+        self.stacked.update(self.fam.prefix + k for k in raw.keys() - out.keys())
+        return out
 
     def gather(self, name, ids):
         """Rows `ids` of a checkpoint table, [len(ids), width] (each distinct row read once)."""
@@ -1114,7 +1228,7 @@ def convert_layer(md, v, i, raw, store, log, method="exp", bfp8="rtn"):
         if k not in sd:
             if n.startswith(fam.unused(md.hf, i)):
                 continue
-            if fam.name == "qwen3_5":
+            if fam.name in ("qwen3_5", "qwen3_5_moe"):
                 inactive = (
                     "self_attn." if md.hf.layer_types[i] == "linear_attention" else "linear_attn."
                 )
@@ -1122,6 +1236,20 @@ def convert_layer(md, v, i, raw, store, log, method="exp", bfp8="rtn"):
                     continue
             raise ValueError(f"missing projection {fam.prefix}{k}")
         sd[k] = rounded(n, sd[k], v.of(pr.group, i), pr.site)
+    for n, pr in fam.experts.items():
+        w, fmt = sd[p + n], v.of(pr.group, i)
+        gptq_on = v.gptq and store is not None and uses_gptq(fmt, bfp8)
+        if pr.site != "experts":  # one Hessian, and rows are independent: 32 experts are one matrix
+            prep = prep_of(pr.site) if gptq_on else None
+            parts = [round_matrix(c.flatten(0, 1), fmt, prep, method, bfp8) for c in w.split(32)]
+            q = torch.cat(parts).view_as(w)
+        else:  # each expert's own Hessian; an expert no token reached is rounded to nearest
+            q = torch.empty_like(w)
+            for e, h in enumerate(store["experts"] if gptq_on else [None] * len(w)):
+                prep = None if h is None else gptq_prep(h, True, v.damp)
+                q[e] = round_matrix(w[e], fmt, prep, method, bfp8)
+        log[n] = (fmt, rel(w, q))
+        sd[p + n] = q
     return sd
 
 
@@ -1176,6 +1304,12 @@ def save_layer(md, v, d, i, sd, raw, manifest):
         fmt = v.of(pr.group, i)
         fmts[n] = {"format": fmt, "online": False}
         t.update(matrix(pre + p + n, sd[k], fmt))
+    for n, pr in md.fam.experts.items():
+        w, fmt = sd[p + n], v.of(pr.group, i)
+        fmts[n] = {"format": fmt, "online": False}
+        t[pre + p + n] = torch.stack(
+            [matrix(pre + p + n, e, fmt)[pre + p + n + ".weight"] for e in w]
+        )
     for k in sd:
         if pre + k in t or any(pre + k == pre + p + n + ".weight" for n in md.fam.linears):
             continue
@@ -1210,7 +1344,7 @@ def save_head(md, v, d, nw, w, manifest, manifest_format, *, text_only=False):
     # Copy the remaining tensors into rest.safetensors.
     names = {f.name for f in own}
     for k, shard in md.ckpt.index.items():
-        if k in index or (text_only and not k.startswith(md.fam.prefix)):
+        if k in index or k in md.stacked or (text_only and not k.startswith(md.fam.prefix)):
             continue
         assert shard not in names, f"{shard}: the original has a shard of an export's name"
         index[k] = shard
@@ -1503,6 +1637,10 @@ def export(
         if v.gptq:
             rec = Recorder(md.fam)
             m = patch(md.build(i, {k: x.float() for k, x in raw.items()}), record=rec)
+            expert_h = []
+            if md.fam.experts:
+                expert_h = [Hessian(md.hf.moe_intermediate_size) for _ in range(md.hf.num_experts)]
+                md.fam.patch_experts(m, expert_h)
             h_in, h_mlp = Hessian(md.dim), Hessian(md.dim)
             new = []
             for x, c in zip(cal, cctx, strict=True):
@@ -1512,7 +1650,12 @@ def export(
                 new.append(p[5])
             cal = new
             store = symmetric({"in": h_in.get(), "mlp": h_mlp.get(), **rec.store(), "n": n_tok})
-            del m, rec, h_in, h_mlp
+            if expert_h:
+                store["experts"] = [h.get() if h.n else None for h in expert_h]
+                idle = sum(h.n == 0 for h in expert_h)
+                if idle:
+                    print(f"layer {i}: {idle} experts saw no calibration token", flush=True)
+            del m, rec, h_in, h_mlp, expert_h
         log = {}
         sd = convert_layer(md, v, i, raw, store, log, method, bfp8)
         del store

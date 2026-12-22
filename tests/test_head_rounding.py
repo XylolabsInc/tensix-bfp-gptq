@@ -175,6 +175,7 @@ def test_prefixed_head_uses_selected_name(tmp_path, manifest_format):
     md = SimpleNamespace(
         head_name=name,
         fam=SimpleNamespace(prefix="model.", final_norm="norm", embed="embed_tokens"),
+        stacked=set(),
         ckpt=SimpleNamespace(
             dir=src, index={name: "weights.safetensors", "model.norm.weight": "weights.safetensors"}
         ),
@@ -212,6 +213,7 @@ def test_prefixed_head_export_from_two_shards(tmp_path):
     md = SimpleNamespace(
         head_name=head,
         fam=SimpleNamespace(prefix="model.", final_norm="norm", embed="embed_tokens"),
+        stacked=set(),
         ckpt=SimpleNamespace(dir=src, index=source_index),
         untied=lambda: True,
     )

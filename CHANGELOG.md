@@ -8,6 +8,11 @@
   Loading and scoring use the model's `dequantize` MoE backend.
   `[calib] prior_rows` mixes input statistics from random rows of the layer into every expert's own, so experts that see
   few or no calibration rows get GPTQ too (`configs/raon-1-mini-prior.toml`).
+- Qwen3.5 and Qwen3.6 MoE (`qwen3_5_moe`): BFP8 and BFP4 exports with GPTQ
+  (`configs/qwen-agentworld-35b-a3b.toml`, `configs/kat-coder-v2.5-dev.toml`). Each routed expert's down projection uses
+  the inputs of the tokens sent to it; an expert that no calibration token reached is rounded to nearest. Checkpoints that
+  number their experts are written with stacked expert tensors, as transformers stores them. On the first four layers of
+  Qwen3.6-35B-A3B the errors match the published BFP4 pack; no full export has run yet.
 
 ### Fixed
 
