@@ -26,8 +26,9 @@ that TT-NN packs as they are. The README covers the method and every command.
 
 ## Setup and checks
 
+In the README quickstart's environment, which pins every package (`uv` environments have no `pip`):
+
 ```
-pip install -e ".[test]"
 pytest
 ruff check . && ruff format --check .
 ```
@@ -51,10 +52,12 @@ Python 3.12 with `.[ttnn]` and ttsim, set up as the
 - **Calibration texts are never committed.** They are CC BY-SA and fetched by `tensix_bfp.data`.
   Record a new source there with its SHA-256.
 - **A new model family** needs a config in `configs/`, its projection names in `export.py`, a tiny
-  random-model test in `tests/test_export_tiny.py` when the architecture is new, and a row in the
-  README's table.
+  random-model test in `tests/test_export_tiny.py` when the architecture is new, a row in
+  [docs/models.md](docs/models.md), and its name in the README's "Supported models".
 - **Dependencies stay few.** A new one needs a reason. The `ttnn` extra is pinned to the version the
   tests ran on.
+- **Ask before you use a card.** Ask the user before you import `ttnn`, open a chip or use `sudo`. One
+  process may hold a chip at a time.
 - **Public material only.** Use public sources (tt-metal, ttnn, ttsim, Tenstorrent's docs) and
   nothing you can't publish under Apache-2.0.
 
