@@ -21,7 +21,7 @@ All 28 model families and configs shipped under `configs/`.
 | `qwen3_tts` | Qwen3-TTS 12 Hz (speech synthesis) | `qwen3-tts-12hz-0.6b-customvoice`, `qwen3-tts-12hz-1.7b-customvoice`, `qwen3-tts-12hz-1.7b-voicedesign`, `qwen3-tts-12hz-0.6b-base`, `qwen3-tts-12hz-1.7b-base` |
 | `qwen4_moe` | Qwen4 MoE (mHC, PLE, sigmoid GDN, routed and shared experts) | `qwen4-35b-a3b` |
 | `minicpm5_moe` | MiniCPM5 MoE (gated attention; 160 routed experts with correction bias and shared expert; BFP8; BFP4 routed-expert recipe runs on a tiny checkpoint) | `minicpm5-15b-a2.5b` |
-| `raon1_mini` | KRAFTON/Raon-1-mini (BFP4 GPTQ for routed gate and up in layers 4 to 20, BFP8 for other projections, BF16 output) | `raon-1-mini` |
+| `raon1_mini` | KRAFTON/Raon-1-mini (BFP4 GPTQ for routed gate and up in layers 4 to 20, BFP8 for other projections, BF16 output) | `raon-1-mini`, `raon-1-mini-prior` |
 | `gigachat4` | GigaChat4-37B-A4B and base (BFP4 routed experts with BFP8 projections; Noncommercial License 1.0) | `gigachat4-37b-a4b` |
 | `maxwell_moe` | Maxwell MoE (mHC, sigmoid routing with expert bias, shared expert; data-free rounding, `[model] layers` for a reduced copy) | `maxwell-v1-flash` |
 | `gr00t` | NVIDIA GR00T-N1.7-3B, N1.6-3B, N1.5-3B, and N1-2B (VLA policies) | `gr00t-n17-3b`, `gr00t-n16-3b`, `gr00t-n15-3b`, `gr00t-n1-2b` |
@@ -61,6 +61,21 @@ python -m tensix_bfp.ministral3 Ministral-3-14B-Instruct-2512-BF16 Ministral-3-1
 ### Chronos-3
 
 Chronos-3 accepts `--variant bfp4` or `--variant bfp8` and generates its own calibration series for BFP4. Pass `--source-revision` with the source Hugging Face commit if download metadata is absent.
+
+### Raon-1-mini
+
+Use a local copy of [KRAFTON/Raon-1-mini](https://huggingface.co/KRAFTON/Raon-1-mini) and fetch the calibration texts first:
+
+```sh
+python -m tensix_bfp.data fetch --extra --data texts
+python -m tensix_bfp.export --config configs/raon-1-mini-prior.toml --model Raon-1-mini --data texts \
+    --out Raon-1-mini-BFP4M --device cuda:0
+```
+
+`raon-1-mini-prior` calibrates on six texts (270,336 tokens). For each routed expert it mixes the second moment of its own rows with that of 8,192
+random rows of the layer; an expert with n rows weights its own by n / (n + 128). `raon-1-mini` uses four texts (66,560 tokens) and no
+prior, and rounds experts with fewer than 128 rows to nearest. The Korean texts come from Wikipedia and change over time, so a new
+fetch can give a slightly different export.
 
 ### Inkling-2 and Varloop
 

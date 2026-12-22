@@ -6,6 +6,8 @@
 
 - Raon-1-mini (`raon1_mini`) exports MXFP8 experts to BF16 safetensors on BFP4 and BFP8 grids.
   Loading and scoring use the model's `dequantize` MoE backend.
+  `[calib] prior_rows` mixes input statistics from random rows of the layer into every expert's own, so experts that see
+  few or no calibration rows get GPTQ too (`configs/raon-1-mini-prior.toml`).
 
 ### Fixed
 

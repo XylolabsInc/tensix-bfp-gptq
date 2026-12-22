@@ -7,9 +7,11 @@ import re
 import shutil
 import sys
 import time
+from bisect import bisect_left
 from collections import Counter
 from importlib import import_module
 from pathlib import Path
+from random import Random
 
 import torch
 from safetensors import safe_open
@@ -36,6 +38,8 @@ LAYER_PREFIX = "model.layers."
 EXPERT = re.compile(r"(moe\.experts\.\d+)\.(gate_proj|up_proj|down_proj)")
 SCALE = "_scale_inv"
 MATRIX_ROWS = 4096  # A multiple of 16 so chunks keep the transpose's BFP blocks intact.
+PRIOR_SEED = 0
+DEFAULT_PRIOR_WEIGHT = 128
 
 
 def projection(name):
@@ -99,47 +103,127 @@ def _weight(raw, name, device):
     return raw[name]
 
 
-def collect_hessians(layer, hf, streams, sites):
-    """Record native projection inputs while advancing the four-stream calibration state."""
+def _down_input(hf, expert, rows):
+    # Routed experts call F.linear directly. Reuse the upstream GLU with their original weights.
+    return hf.situ_glu(
+        hf.routed_linear(expert.gate_proj, rows),
+        hf.routed_linear(expert.up_proj, rows),
+        expert.gate_beta,
+        expert.value_beta,
+    ).to(rows.dtype)
+
+
+def _prior_indices(streams, count):
+    """Sample token positions without replacement across sequences before routing."""
+    sizes = [stream.shape[0] * stream.shape[1] for stream in streams]
+    total = sum(sizes)
+    indices = sorted(Random(PRIOR_SEED).sample(range(total), min(count, total)))
+    offset = first = 0
+    for size in sizes:
+        end = offset + size
+        stop = bisect_left(indices, end, lo=first)
+        yield [index - offset for index in indices[first:stop]]
+        offset, first = end, stop
+
+
+def _row_mean(rows):
+    stats = Hessian(rows.shape[-1], dtype=torch.float32)
+    stats.add(rows)
+    return stats.get()
+
+
+class _ExpertHessian:
+    """An expert's blended second moment and the counts recorded in the manifest."""
+
+    def __init__(self, own, prior, prior_rows, weight):
+        self.n = own.n if own is not None else 0
+        self.prior_rows = prior_rows
+        self.prior_weight = weight
+        # Hessian.get() already divides the Gram sum by its row count.
+        self.mean = prior if not self.n else own.get().lerp_(prior, weight / (self.n + weight))
+
+    def get(self):
+        return self.mean
+
+
+def _apply_expert_prior(hessians, expert_sites, hf, sample, weight):
+    input_prior = None
+    for site, (expert, down) in expert_sites.items():
+        if down:
+            prior = _row_mean(_down_input(hf, expert, sample))
+        else:
+            if input_prior is None:
+                input_prior = _row_mean(sample)
+            prior = input_prior
+        hessians[site] = _ExpertHessian(hessians.get(site), prior, len(sample), weight)
+
+
+def collect_hessians(
+    layer, hf, streams, sites, *, device="cpu", prior_rows=0, prior_weight=DEFAULT_PRIOR_WEIGHT
+):
+    """Advance CPU calibration streams one sequence at a time and record projection inputs."""
     hessians = {}
 
-    def hook(site, expert_down):
+    def hook(site, expert, down):
         def record(module, args):
             rows = args[0]
-            if expert_down:
-                # Routed experts call F.linear directly. Use the same upstream GLU and weights.
-                rows = hf.situ_glu(
-                    hf.routed_linear(module.gate_proj, rows),
-                    hf.routed_linear(module.up_proj, rows),
-                    module.gate_beta,
-                    module.value_beta,
-                ).to(rows.dtype)
+            if down:
+                rows = _down_input(hf, module, rows)
             if site not in hessians:
-                hessians[site] = Hessian(rows.shape[-1])
+                # Keep the published, prior-free recipe's float64 accumulation.
+                dtype = torch.float32 if expert and prior_rows else torch.float64
+                hessians[site] = Hessian(rows.shape[-1], dtype=dtype)
             hessians[site].add(rows)
 
         return record
 
+    expert_sites, sampled = {}, []
     handles = []
     try:
         for site in sorted(sites):
             expert = EXPERT.fullmatch(site)
             module = layer.get_submodule(expert[1] if expert else site)
-            handles.append(
-                module.register_forward_pre_hook(hook(site, expert and expert[2] == "down_proj"))
-            )
+            down = expert is not None and expert[2] == "down_proj"
+            if expert:
+                expert_sites[site] = (module, down)
+            handles.append(module.register_forward_pre_hook(hook(site, expert, down)))
+        if prior_rows and expert_sites:
+            indices = _prior_indices(streams, prior_rows)
+
+            def sample_inputs(_module, args):
+                if picked := next(indices):
+                    rows = args[0].flatten(0, -2)
+                    sampled.append(rows[picked])
+
+            handles.append(layer.moe.register_forward_pre_hook(sample_inputs))
         for j, stream in enumerate(streams):
             # Each sequence is unpadded and starts without cached tokens. MLA applies causality.
-            streams[j] = layer(stream, attention_mask=None, token_mask=None, cache=None)
+            streams[j] = layer(
+                stream.to(device), attention_mask=None, token_mask=None, cache=None
+            ).cpu()
     finally:
         for handle in handles:
             handle.remove()
+    if prior_rows and expert_sites:
+        if not sampled:
+            raise ValueError("Raon GPTQ: no MoE input rows for the prior")
+        sample = torch.cat(sampled)
+        sampled.clear()
+        _apply_expert_prior(hessians, expert_sites, hf, sample, prior_weight)
     return hessians
 
 
 class Calibration:
     def __init__(self, cfg, native, hf, ckpt, device, data_dir):
         c = cfg["calib"]
+        self.prior_rows = c.get("prior_rows", 0)
+        self.prior_weight = c.get("prior_weight", DEFAULT_PRIOR_WEIGHT)
+        if type(self.prior_rows) is not int or self.prior_rows < 0:
+            raise ValueError("[calib] prior_rows must be a nonnegative integer")
+        if self.prior_rows and (
+            type(self.prior_weight) not in (int, float) or not 0 < self.prior_weight < float("inf")
+        ):
+            raise ValueError("[calib] prior_weight must be positive and finite")
         path = Path(data_dir) if data_dir else data.default_dir()
         requested = c["tokens"]
         slice_cfg = {**cfg, "calib": {**c, "tokens": c.get("slice_tokens", requested)}}
@@ -166,7 +250,7 @@ class Calibration:
         self.alpha = float(steering["alpha"][effort]) if effort is not None else 0.0
         self.streams = [
             ckpt.embed(seq)
-            .to(device=device, dtype=torch.bfloat16)
+            .to(device="cpu", dtype=torch.bfloat16)
             .unsqueeze(2)
             .expand(-1, -1, native.raon_mhc_streams, -1)
             .contiguous()
@@ -183,6 +267,10 @@ class Calibration:
             "moe_backend": "dequantize",
             "reasoning_effort": effort,
         }
+        if self.prior_rows:
+            self.record.update(
+                prior_rows=self.prior_rows, prior_weight=self.prior_weight, prior_seed=PRIOR_SEED
+            )
 
     def layer(self, layer, raw, projections, sites):
         state = {}
@@ -197,13 +285,22 @@ class Calibration:
             layer.moe.use_native_mxfp8 = False
             if hasattr(layer.moe, "reasoning_effort_steering"):
                 layer.effort_alpha = self.alpha
-        return collect_hessians(layer, self.hf, self.streams, sites)
+        return collect_hessians(
+            layer,
+            self.hf,
+            self.streams,
+            sites,
+            device=self.device,
+            prior_rows=self.prior_rows,
+            prior_weight=self.prior_weight,
+        )
 
     def head(self, norm_weight, native):
         norm = self.hf.Raon1MiniRMSNorm(native.hidden_size, native.rms_norm_eps)
         norm.load_state_dict({"weight": norm_weight.to(self.device)}, assign=True)
         stats = Hessian(native.hidden_size)
         for stream in self.streams:
+            stream = stream.to(self.device)
             stats.add(norm(stream.float().mean(2).to(stream.dtype)))
         return stats.get()
 
@@ -256,7 +353,7 @@ def _save(out, shard, tensors, index):
 
 
 def _convert_layer(raw, formats, sites, stats, variant, min_rows, device, method, bfp8):
-    preps, rows = {}, {}
+    preps, site_records = {}, {}
     remaining = Counter(sites.values())
     records = {}
     for name, fmt in formats.items():
@@ -265,22 +362,30 @@ def _convert_layer(raw, formats, sites, stats, variant, min_rows, device, method
         site = sites.get(name)
         if site is not None and site not in preps:
             hessian = stats.pop(site, None)
-            rows[site] = n = hessian.n if hessian is not None else 0
-            if EXPERT.fullmatch(site) and n < min_rows:
+            n = hessian.n if hessian is not None else 0
+            has_prior = isinstance(hessian, _ExpertHessian)
+            site_record = site_records[site] = {}
+            if has_prior:
+                site_record.update(
+                    calibration_rows=n,
+                    prior_rows=hessian.prior_rows,
+                    prior_weight=hessian.prior_weight,
+                )
+            if not has_prior and EXPERT.fullmatch(site) and n < min_rows:
                 preps[site] = None
-            elif n == 0:
+                site_record.update(rounding="rtn", calibration_rows=n, fallback="too_few_rows")
+            elif not has_prior and n == 0:
                 raise ValueError(f"Raon GPTQ: no calibration rows for {site}")
             else:
                 preps[site] = gptq_prep(hessian.get(), act_order=True, damp=variant.damp)
-        if site is not None and preps[site] is None:
-            record.update(rounding="rtn", calibration_rows=rows[site], fallback="too_few_rows")
         if fmt != "bf16" or name + SCALE in raw:
             w = _weight(raw, name, device)
             raw[name] = _round_bf16(w, fmt, preps.get(site), method, bfp8, device)
         if site is not None:
+            record.update(site_records[site])
             remaining[site] -= 1
             if not remaining[site]:
-                del preps[site], rows[site]
+                del preps[site], site_records[site]
     return records
 
 

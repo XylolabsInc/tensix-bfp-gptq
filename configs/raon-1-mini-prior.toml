@@ -1,0 +1,18 @@
+[model]
+name = "raon-1-mini"
+family = "raon1_mini"
+source = "KRAFTON/Raon-1-mini"
+
+[calib]
+texts = ["calib_en", "calib2_en", "calib_ko", "calib2_ko", "calib3_en", "calib3_ko"]
+tokens = 270336
+slice_tokens = 524288 # Take up to this many tokens, split over the texts.
+seq = 1024
+min_expert_rows = 128
+prior_rows = 8192
+prior_weight = 128
+
+[quant]
+damp = 0.1
+bfp8 = "rtn"
+variants = ["all=bfp8,experts_gate_up@4-20=bfp4,gptq"]

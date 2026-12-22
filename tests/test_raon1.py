@@ -4,6 +4,7 @@
 
 import json
 import os
+import random
 import shutil
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,6 +16,7 @@ from safetensors.torch import load_file, save_file
 from tensix_bfp import answers, packed, raon1
 from tensix_bfp.bfp import quantize
 from tensix_bfp.export import Model, export, load_config, parse
+from tensix_bfp.gptq import gptq, gptq_prep
 
 ROOT = Path(__file__).resolve().parents[1]
 RECIPE = ROOT / "configs/raon-1-mini.toml"
@@ -66,6 +68,46 @@ def upstream(tmp_path):
     return src, tc, native, raon1.load_modeling(src, native)
 
 
+@pytest.fixture
+def tiny_moe():
+    class MoE(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.experts = torch.nn.ModuleList(torch.nn.Identity() for _ in range(3))
+            for i, expert in enumerate(self.experts):
+                expert.gate_proj = SimpleNamespace(weight=torch.tensor([[i + 1.0, 1.0]]))
+                expert.up_proj = SimpleNamespace(weight=torch.tensor([[1.0, -i - 2.0]]))
+                expert.gate_beta = i + 1.0
+                expert.value_beta = i + 2.0
+
+        def forward(self, hidden):
+            rows = hidden.flatten(0, -2)
+            positive = rows[:, 0] > 0
+            self.experts[0](rows[positive])
+            self.experts[1](rows[~positive])
+
+    class Layer(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.moe = MoE()
+
+        def forward(self, stream, **_):
+            self.moe(stream[:, :, 0])
+            return stream
+
+    hf = SimpleNamespace(
+        routed_linear=lambda proj, rows: torch.nn.functional.linear(rows, proj.weight.to(rows)),
+        situ_glu=lambda gate, up, gb, vb: (gate.float() + gb) * (up.float() - vb),
+    )
+    return Layer(), hf
+
+
+def _streams(*sequences):
+    return [
+        rows.bfloat16()[None, :, None, :].expand(-1, -1, 4, -1).contiguous() for rows in sequences
+    ]
+
+
 def test_recipe_formats():
     cfg = load_config(RECIPE)
     variant = parse(cfg["quant"]["variants"][0], raon1.FAMILY, cfg["quant"]["damp"])
@@ -81,6 +123,137 @@ def test_recipe_formats():
     assert {variant.of(proj.group, 0) for proj in raon1.FAMILY.linears.values()} == {"bfp8"}
     for name in ("moe.gate", "self_attn.o_norm", "self_attn.q_conv1d", "mlp_raon_mhc.phi_post"):
         assert raon1.projection(name) is None
+
+
+def test_prior_recipe():
+    cfg = load_config(RECIPE.with_stem("raon-1-mini-prior"))
+    assert cfg["quant"] == load_config(RECIPE)["quant"]
+    assert set(cfg["calib"]["texts"]) == {
+        f"{prefix}_{lang}" for prefix in ("calib", "calib2", "calib3") for lang in ("en", "ko")
+    }
+    assert cfg["calib"]["tokens"] == 270336
+    assert cfg["calib"]["prior_rows"] == 8192 and cfg["calib"]["prior_weight"] == 128
+
+
+def test_prior_mixes_per_row_second_moments(tiny_moe):
+    layer, hf = tiny_moe
+    rows = torch.tensor([[1.0, 2.0], [-3.0, 2.0], [2.0, -1.0], [-1.0, 3.0], [3.0, 1.0]])
+    site = "moe.experts.0.gate_proj"
+    stats = raon1.collect_hessians(
+        layer, hf, _streams(rows[:2], rows[2:]), {site}, prior_rows=8, prior_weight=7
+    )[site]
+    assert stats.n == 3 and stats.prior_rows == len(rows)
+
+    own_sum = sum(torch.outer(row, row) for row in rows if row[0] > 0)
+    layer_sum = sum(torch.outer(row, row) for row in rows)
+    expected = (own_sum + (7 / len(rows)) * layer_sum) / (3 + 7)
+    torch.testing.assert_close(stats.get(), expected)
+
+
+def test_down_prior_uses_each_experts_own_glu(tiny_moe):
+    layer, hf = tiny_moe
+    rows = torch.tensor([[1.0, 2.0], [-3.0, 2.0], [2.0, -1.0]])
+    sites = [f"moe.experts.{i}.down_proj" for i in range(3)]
+    stats = raon1.collect_hessians(
+        layer, hf, _streams(rows), set(sites), prior_rows=3, prior_weight=5
+    )
+    routes = (rows[:, 0] > 0, rows[:, 0] < 0, rows[:, 0] == 0)
+    for i, (site, routed) in enumerate(zip(sites, routes, strict=True)):
+        gate = (i + 1) * rows[:, 0] + rows[:, 1]
+        up = rows[:, 0] - (i + 2) * rows[:, 1]
+        squared = ((gate + i + 1) * (up - i - 2)).bfloat16().float().square()
+        n = int(routed.sum())
+        expected = (squared[routed].sum() + 5 * squared.mean()) / (n + 5)
+        assert stats[site].n == n
+        torch.testing.assert_close(stats[site].get(), expected.reshape(1, 1))
+
+
+def test_zero_row_expert_uses_gptq(tiny_moe, monkeypatch):
+    layer, hf = tiny_moe
+    gate, up, down = (f"moe.experts.2.{proj}" for proj in ("gate_proj", "up_proj", "down_proj"))
+    sites = {f"{gate}.weight": gate, f"{up}.weight": gate, f"{down}.weight": down}
+    rows = torch.tensor([[1.0, 2.0], [-3.0, 2.0], [2.0, -1.0]])
+    stats = raon1.collect_hessians(layer, hf, _streams(rows), set(sites.values()), prior_rows=3)
+    assert stats[gate].n == stats[down].n == 0
+    weight = torch.linspace(-0.94, 0.89, 32).reshape(16, 2)
+    raw = {f"{gate}.weight": weight, f"{up}.weight": -weight, f"{down}.weight": weight[:, :1]}
+    formats = {name: "bfp8" if name.endswith("down_proj.weight") else "bfp4" for name in raw}
+    prepared = []
+
+    def prepare(h, **kwargs):
+        prepared.append(h)
+        return gptq_prep(h, **kwargs)
+
+    monkeypatch.setattr(raon1, "gptq_prep", prepare)
+    records = raon1._convert_layer(
+        raw, formats, sites, stats, SimpleNamespace(damp=0.1), 128, "cpu", "gptq", "gptq"
+    )
+    assert len(prepared) == 2
+    torch.testing.assert_close(prepared[0], rows.T @ rows / len(rows))
+    assert records == {
+        site: {
+            "format": formats[f"{site}.weight"],
+            "online": False,
+            "calibration_rows": 0,
+            "prior_rows": 3,
+            "prior_weight": 128,
+        }
+        for site in (gate, up, down)
+    }
+
+
+def test_without_prior_keeps_legacy_rounding(tiny_moe):
+    layer, hf = tiny_moe
+    gate, cold = (f"moe.experts.{i}.gate_proj" for i in (0, 1))
+    sites = {f"{site}.weight": site for site in (gate, cold)}
+    rows = torch.tensor([[1.0, 2.0], [-3.0, 2.0], [2.0, 3.0]])
+    stats = raon1.collect_hessians(layer, hf, _streams(rows), set(sites.values()))
+    assert stats[gate].h.dtype == torch.float64
+    weight = torch.linspace(-0.94, 0.89, 32).reshape(16, 2)
+    raw = dict.fromkeys(sites, weight)
+    records = raon1._convert_layer(
+        raw,
+        dict.fromkeys(sites, "bfp4"),
+        sites,
+        stats,
+        SimpleNamespace(damp=0.1),
+        2,
+        "cpu",
+        "gptq",
+        "rtn",
+    )
+
+    own = rows[[0, 2]]
+    expected, _, _ = gptq(weight, own.T @ own / len(own), "bfp4", damp=0.1)
+    rounded = quantize(weight, "bfp4").bfloat16()
+    assert torch.equal(raw[f"{gate}.weight"], expected.bfloat16())
+    assert torch.equal(raw[f"{cold}.weight"], rounded)
+    assert not torch.equal(raw[f"{gate}.weight"], rounded)
+    assert records[gate] == {"format": "bfp4", "online": False}
+    assert records[cold] == {
+        "format": "bfp4",
+        "online": False,
+        "rounding": "rtn",
+        "calibration_rows": 1,
+        "fallback": "too_few_rows",
+    }
+
+
+def test_prior_samples_a_fixed_set_across_sequences(tiny_moe):
+    layer, hf = tiny_moe
+    rows = torch.arange(1, 23, dtype=torch.float32).reshape(11, 2)
+    site = "moe.experts.2.gate_proj"
+    state = random.getstate()
+    first = raon1.collect_hessians(layer, hf, _streams(rows[:4], rows[4:]), {site}, prior_rows=4)[
+        site
+    ].get()
+    second = raon1.collect_hessians(layer, hf, _streams(rows[:6], rows[6:]), {site}, prior_rows=4)[
+        site
+    ].get()
+    assert random.getstate() == state
+    picked = rows[random.Random(raon1.PRIOR_SEED).sample(range(len(rows)), 4)]
+    torch.testing.assert_close(first, picked.T @ picked / len(picked))
+    assert torch.equal(first, second)
 
 
 @pytest.mark.parametrize(
