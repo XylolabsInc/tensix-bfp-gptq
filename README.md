@@ -143,6 +143,10 @@ python -m tensix_bfp.answers score export.json --ref bf16.json
 
 Variant syntax, packed tile wire format, reproduction pins, and evaluation flags live in [docs/reference.md](docs/reference.md).
 
+Inkling-2 and Varloop use `--variant bfp4` with a local checkpoint. The exporter rounds the text
+weights without calibration and writes `top.safetensors`, one shard per layer, and `export.json`.
+See the [Inkling-2 and Varloop recipe](docs/models.md#inkling-2-and-varloop).
+
 ## Supported models
 
 27 model families under `configs/`: Qwen3, Qwen2.5, Qwen3.5/3.8, Qwen4 MoE, Gemma 4, Llama 3.x, Ministral 3, LFM3, GLM-4.6V-Flash, MiniCPM5 MoE, GigaChat4, Maxwell MoE, Nemotron-H, FLUNG-8B, Inkling-2, LemonDecider, Granite Embedding Vision, Whisper, Cohere Transcribe 2.0, Qwen3-TTS, Chronos-3, GR00T, RLDX-1.1, Z-Image-Turbo, Ming-Image, and Kandinsky ImageSR 2.0. See [docs/models.md](docs/models.md) for the full config table and per-family export workflows.

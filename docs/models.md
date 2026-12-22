@@ -61,6 +61,28 @@ python -m tensix_bfp.ministral3 Ministral-3-14B-Instruct-2512-BF16 Ministral-3-1
 
 Chronos-3 accepts `--variant bfp4` or `--variant bfp8` and generates its own calibration series for BFP4. Pass `--source-revision` with the source Hugging Face commit if download metadata is absent.
 
+### Inkling-2 and Varloop
+
+Use a local copy of the published Inkling-2-Mini checkpoint:
+
+```sh
+python -m tensix_bfp.export --config configs/inkling-2-mini.toml --model Inkling-2-Mini \
+    --out Inkling-2-Mini-BFP4 --variant bfp4
+```
+
+Use `configs/tml-d24-varloop.toml` for TML-d24-varloop-research. The exporter reads NVFP4, MXFP8,
+and plain floating-point experts. Dequantization and grid rounding use float32 before the
+export stores the rounded weights as BF16. Each block of 16 values takes the shared exponent, its
+largest or one lower, that gives the smaller squared error.
+
+Expert matrices are stored as `[expert, in, out]`. The BFP4 `mlp.experts.gate_up` stores up
+columns first and gate columns second. The expert down projection, attention linears, and
+unembedding use BFP8. The exporter crops the unembedding to `unpadded_vocab_size`, keeps all
+embedding rows, and drops MTP, vision, and audio tensors.
+
+The export contains `top.safetensors`, one `layers-NN.safetensors` per layer, and `export.json`
+with tensor shapes, precisions, and shard checksums.
+
 ### Z-Image-Turbo
 
 Use a local copy of [Tongyi-MAI/Z-Image-Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo/tree/f332072aa78be7aecdf3ee76d5c247082da564a6) at revision `f332072a`:

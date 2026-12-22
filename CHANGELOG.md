@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Earlier versions of the Inkling-2 exporter could not read the published checkpoints.
+  The exporter now reads their expert weights and writes the text-only layout.
+
 ## 0.5.0 (2026-12-22)
 
 ### Added
