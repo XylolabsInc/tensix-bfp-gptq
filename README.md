@@ -30,7 +30,7 @@ The packed BFP4 export of Qwen3-4B agreed with BF16 on [89.30%](https://huggingf
 
 ## How to start with agents
 
-Start Claude Code, Codex, Gemini CLI or another coding agent in an empty folder and paste this:
+Start Claude Code, Codex, Antigravity or another coding agent in an empty folder and paste this:
 
 ```text
 Set up https://github.com/XylolabsInc/tensix-bfp-gptq for me.
