@@ -15,6 +15,7 @@ New tensors are created on torch's default device; the export sets it to the dev
 """
 
 import os
+import warnings
 
 import torch
 
@@ -222,11 +223,45 @@ def check_grid(q):
     assert torch.equal(bfp_weight(q, 3), q), "gptq_search: a result is off the bfloat4_b grid"
 
 
-def round_proj(w, fmt, prep, method="exp"):
+WARN_GROWTH = 4  # an unbounded export warns when an input channel grew beyond this factor
+
+
+def growth(w, q):
+    """Per input channel, the largest rounded value over the largest original one."""
+    top, new = w.float().abs().amax(0), q.float().abs().amax(0)
+    g = new / torch.where(top == 0, torch.ones_like(top), top)
+    return torch.where((top == 0) & (new > 0), torch.full_like(g, torch.inf), g)
+
+
+def bound_growth(w, q, fmt, max_growth):
+    """q with every input channel whose values grew beyond max_growth times the original channel's
+    largest put back to plain rounding.
+
+    GPTQ pushes rounding errors into the channels it rounds last, the ones the calibration data
+    hardly used. Nothing in the calibration loss limits those weights, so they can grow by orders
+    of magnitude and spoil the output once an input does use the channel. With max_growth None q
+    is returned as it is, with a warning beyond WARN_GROWTH."""
+    g = growth(w, q)
+    if max_growth is None:
+        n = int((g > WARN_GROWTH).sum())
+        if n:
+            warnings.warn(
+                f"GPTQ: {n} input channels grew beyond {WARN_GROWTH} times their largest original "
+                f"weight (up to {float(g.max()):.3g} times); layer-by-layer exports can bound them "
+                "with [quant] max_growth",
+                stacklevel=3,
+            )
+        return q
+    over = g > max_growth
+    return torch.where(over, quantize(w, fmt).to(q.dtype), q) if over.any() else q
+
+
+def round_proj(w, fmt, prep, method="exp", max_growth=None):
     """A projection rounded by GPTQ to fmt: with method "exp" bfloat4_b takes gptq_search(),
-    every other case plain gptq(). Returns the rounded weight as float32."""
+    every other case plain gptq(). max_growth bounds each input channel (bound_growth()). Returns
+    the rounded weight as float32."""
     if method == "gptq" or fmt != "bfp4":
-        return gptq(w, None, fmt, prep=prep)[0]
-    q = gptq_search(w, prep)
+        return bound_growth(w, gptq(w, None, fmt, prep=prep)[0], fmt, max_growth)
+    q = bound_growth(w, gptq_search(w, prep), fmt, max_growth)
     check_grid(q)
     return q

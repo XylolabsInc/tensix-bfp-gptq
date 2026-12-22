@@ -8,7 +8,15 @@ import torch
 
 from tensix_bfp.bfp import on_grid, quantize
 from tensix_bfp.export import pack, symmetric, unpack
-from tensix_bfp.gptq import Hessian, gptq, gptq_many, gptq_prep, gptq_search, round_proj
+from tensix_bfp.gptq import (
+    Hessian,
+    gptq,
+    gptq_many,
+    gptq_prep,
+    gptq_search,
+    growth,
+    round_proj,
+)
 
 
 def problem(rows=64, cols=256, n=4096, seed=0):
@@ -83,3 +91,60 @@ def test_pack_round_trip():
     assert torch.equal(unpack(pack(store))["in"], sym)
     mirrored = symmetric(store)["o"]
     assert torch.equal(mirrored, a.triu() + a.triu(1).T) and store["n"] == 7
+
+
+def silent_channel_problem():
+    """Two input channels that the calibration data hardly used, one of them correlated with the
+    strong ones: GPTQ moves rounding errors into it without a limit."""
+    g = torch.Generator().manual_seed(5)
+    x = torch.randn(4096, 64, generator=g)
+    x[:, 62] = 1e-4 * x[:, :8].sum(1)
+    x[:, 63] = 1e-4 * torch.randn(4096, generator=g)
+    h = Hessian(64)
+    h.add(x)
+    w = (torch.randn(64, 64, generator=g) * 0.05).to(torch.bfloat16).float()
+    return w, gptq_prep(h.get(), True, 1e-9)
+
+
+@pytest.mark.parametrize("fmt,method", [("bfp4", "exp"), ("bfp4", "gptq"), ("bfp8", "exp")])
+def test_max_growth_bounds_silent_channels(fmt, method):
+    w, prep = silent_channel_problem()
+    with pytest.warns(UserWarning, match="max_growth"):
+        free = round_proj(w, fmt, prep, method)
+    assert growth(w, free).max() > 4
+    q = round_proj(w, fmt, prep, method, max_growth=2)
+    assert growth(w, q).max() <= 2 and on_grid(q, fmt)
+    over = growth(w, free) > 2
+    assert over.any() and not over.all()
+    assert torch.equal(q[:, over], quantize(w, fmt)[:, over])
+    assert torch.equal(q[:, ~over], free[:, ~over])
+
+
+def test_max_growth_leaves_normal_exports_alone(recwarn):
+    w, h = problem()
+    prep = gptq_prep(h, True, 0.1)
+    assert torch.equal(round_proj(w, "bfp4", prep), round_proj(w, "bfp4", prep, max_growth=2))
+    assert not [r for r in recwarn if "max_growth" in str(r.message)]
+
+
+def test_growth_of_a_zero_channel():
+    w = torch.tensor([[0.0, 0.0, 1.0]] * 16)
+    q = torch.tensor([[0.0, 0.01, 3.0]] * 16)
+    assert growth(w, q).tolist() == [0.0, float("inf"), 3.0]
+
+
+def test_max_growth_is_off_unless_a_config_sets_it():
+    """Published packs stay reproducible: only the configs named here bound GPTQ, and without the
+    setting round_proj returns GPTQ's own result, grown channels included."""
+    from pathlib import Path
+
+    from tensix_bfp.export import DEFAULTS, load_config
+
+    configs = Path(__file__).resolve().parents[1] / "configs"
+    bounded = {p.stem for p in configs.rglob("*.toml") if "max_growth" in load_config(p)["quant"]}
+    assert bounded == {"qwen-agentworld-35b-a3b", "kat-coder-v2.5-dev"}
+    assert "max_growth" not in DEFAULTS["quant"]
+    w, prep = silent_channel_problem()
+    with pytest.warns(UserWarning, match="max_growth"):
+        assert torch.equal(round_proj(w, "bfp4", prep), gptq_search(w, prep))
+        assert torch.equal(round_proj(w, "bfp8", prep), gptq(w, None, "bfp8", prep=prep)[0])

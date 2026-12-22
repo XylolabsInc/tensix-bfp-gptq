@@ -42,7 +42,7 @@ class Spy:
     def __init__(self, monkeypatch):
         self.monkeypatch = monkeypatch
         self.calls, self.weights, self.hessians = [], [], []
-        self.wrap(E, "round_proj", lambda fmt, prep, method="exp": (fmt, method), True)
+        self.wrap(E, "round_proj", lambda fmt, prep, method="exp", max_growth=None: (fmt, method), True)
         self.wrap(E, "bfp_search_weight", lambda bits: (bits,), True)
         self.wrap(E, "quantize", lambda fmt: (fmt,), True)
         self.wrap(G, "gptq_search", lambda prep, *a, **k: (), False)

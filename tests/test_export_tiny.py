@@ -662,6 +662,66 @@ def test_qwen35_moe_export(setup, tmp_path, variant, numbered):
     assert answers.weights_check(m.state_dict(), out, src)["differ_from_bf16"] > 0
 
 
+def test_max_growth_reaches_rounding_and_manifest(setup, tmp_path, monkeypatch):
+    base, data, models = setup
+    cfg = E.load_config(config(base, "llama"))
+    cfg["quant"]["max_growth"] = 2
+    seen = []
+    inner = E.round_proj
+
+    def spy(w, fmt, prep, method, max_growth):
+        seen.append(max_growth)
+        return inner(w, fmt, prep, method, max_growth)
+
+    monkeypatch.setattr(E, "round_proj", spy)
+    E.export(cfg, models["llama"], tmp_path / "out", "all=bfp4,gptq", "cpu", data)
+    assert len(seen) == 15 and set(seen) == {2}  # 14 projections and the head
+    man = json.loads((tmp_path / "out" / "quant4.json").read_text())
+    assert man["rounding"]["max_growth"] == 2
+
+
+@pytest.mark.parametrize(
+    "family,bound",
+    [("whisper", 2), ("llama", 1), ("llama", True), ("llama", "2"), ("llama", float("inf"))],
+)
+def test_max_growth_refusals(family, bound):
+    with pytest.raises(ValueError, match="max_growth"):
+        E.check_max_growth({"quant": {"max_growth": bound}, "model": {"family": family}})
+
+
+def test_max_growth_bounds_each_expert(monkeypatch):
+    """One expert's grown channel goes back to plain rounding; the other experts keep theirs."""
+    from types import SimpleNamespace
+
+    family = E.FAMILIES["qwen3_5_moe"]
+    g = torch.Generator().manual_seed(4)
+    w = (torch.randn(3, 32, 16, generator=g) * 0.05).to(torch.bfloat16)
+    grown = E.quantize(w.float().flatten(0, 1), "bfp4").view(3, 32, 16)
+    grown[:, :, 5] = 0  # not what plain rounding gives, but within the bound
+    grown[1, :, 5] = 1.0
+    monkeypatch.setattr(E, "round_matrix", lambda x, *a: grown.flatten(0, 1) if len(x) == 96 else x)
+    monkeypatch.setattr(E, "gptq_prep", lambda *a: None)
+    fam = E.replace(
+        family,
+        linears={},
+        experts={"mlp.experts.gate_up_proj": family.experts["mlp.experts.gate_up_proj"]},
+    )
+    v = E.parse("all=bfp4,gptq", family, 0.1)
+    v.max_growth = 2
+    raw = {
+        "layers.0.mlp.experts.gate_up_proj": w,
+        "layers.0.post_attention_layernorm.weight": torch.zeros(16),
+    }
+    md = SimpleNamespace(fam=fam, hf=None)
+    q = E.convert_layer(md, v, 0, raw, {"mlp": torch.eye(16)}, {})[
+        "layers.0.mlp.experts.gate_up_proj"
+    ]
+    assert torch.equal(q[1, :, 5], E.quantize(w[1].float(), "bfp4")[:, 5])
+    keep = torch.ones_like(q, dtype=torch.bool)
+    keep[1, :, 5] = False
+    assert torch.equal(q[keep], grown[keep])
+
+
 def test_qwen35_moe_refusals(setup, tmp_path):
     base, data, _ = setup
     family = E.FAMILIES["qwen3_5_moe"]

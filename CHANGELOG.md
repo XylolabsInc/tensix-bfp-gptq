@@ -13,6 +13,9 @@
   the inputs of the tokens sent to it; an expert that no calibration token reached is rounded to nearest. Checkpoints that
   number their experts are written with stacked expert tensors, as transformers stores them. On the first four layers of
   Qwen3.6-35B-A3B the errors match the published BFP4 pack; no full export has run yet.
+- `[quant] max_growth` bounds GPTQ: an input channel whose rounded values exceed this factor times the channel's largest
+  original weight goes back to plain rounding. Channels that the calibration data hardly uses can otherwise grow by orders of
+  magnitude. The two Qwen3.5 MoE configs set it to 2. Other configs keep their output; they now warn beyond a factor of 4.
 
 ### Fixed
 

@@ -14,6 +14,7 @@ formats = ["raw", "chat"]
 
 [quant]
 damp = 0.1
+max_growth = 2
 variants = [
   "all=bfp8,lm_head=bf16",
   "all=bfp4,ab=bfp4,lm_head=bf16,gptq",

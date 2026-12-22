@@ -47,7 +47,7 @@ from .bfp import EXP_OFFSETS, bfp_search_weight, bfp_weight, parse_fmt, quantize
 from .chronos3 import ATTENTION as CHRONOS3_ATTENTION
 from .chronos3 import MLP as CHRONOS3_MLP
 from .chronos3 import export_chronos3
-from .gptq import Hessian, gptq_prep, round_proj
+from .gptq import Hessian, bound_growth, gptq_prep, round_proj
 
 DEFAULTS = {
     "calib": {"texts": ["calib_en", "calib_ko"], "tokens": 24576, "seq": 1024},
@@ -783,6 +783,7 @@ class Variant:
     gptq: bool = False
     damp: float = 0.1
     layers: list = field(default_factory=list)  # (groups, layer set, format, item) overrides
+    max_growth: float | None = None  # the bound on GPTQ's input channels, [quant] max_growth
 
     def of(self, group, layer=None):
         """group's format, in layer `layer` if given (GROUP@LAYERS=FMT items, the last wins)."""
@@ -1183,14 +1184,14 @@ def uses_gptq(fmt, bfp8):
     return fmt == "bfp4" or (fmt == "bfp8" and bfp8 == "gptq")
 
 
-def round_matrix(w, fmt, prep, method, bfp8):
+def round_matrix(w, fmt, prep, method, bfp8, max_growth=None):
     """w rounded to fmt as the options say, for a layer projection and for the LM head alike.
     prep: the gptq_prep() of the matrix's input Hessian, or None to round without GPTQ. With prep,
     bfloat4_b takes round_proj() (`method` exp: GPTQ with the exponent search; gptq: plain GPTQ)
     and bfloat8_b, under `--bfp8 gptq`, plain GPTQ; `--bfp8 exp` is the exponent search at 7
     mantissa bits; everything else is round to nearest."""
     if prep is not None and uses_gptq(fmt, bfp8):
-        return round_proj(w, fmt, prep, method)
+        return round_proj(w, fmt, prep, method, max_growth)
     if fmt == "bfp8" and bfp8 == "exp":
         return bfp_search_weight(w, 7)
     return quantize(w, fmt)
@@ -1219,7 +1220,7 @@ def convert_layer(md, v, i, raw, store, log, method="exp", bfp8="rtn"):
 
     def rounded(name, w, fmt, site):
         gptq_on = v.gptq and store is not None and uses_gptq(fmt, bfp8)
-        q = round_matrix(w, fmt, prep_of(site) if gptq_on else None, method, bfp8)
+        q = round_matrix(w, fmt, prep_of(site) if gptq_on else None, method, bfp8, v.max_growth)
         log[name] = (fmt, rel(w, q))
         return q
 
@@ -1241,13 +1242,20 @@ def convert_layer(md, v, i, raw, store, log, method="exp", bfp8="rtn"):
         gptq_on = v.gptq and store is not None and uses_gptq(fmt, bfp8)
         if pr.site != "experts":  # one Hessian, and rows are independent: 32 experts are one matrix
             prep = prep_of(pr.site) if gptq_on else None
-            parts = [round_matrix(c.flatten(0, 1), fmt, prep, method, bfp8) for c in w.split(32)]
+            parts = [
+                round_matrix(c.flatten(0, 1), fmt, prep, method, bfp8, torch.inf)
+                for c in w.split(32)
+            ]
             q = torch.cat(parts).view_as(w)
+            if gptq_on:  # the bound looks at each expert's own channels
+                q = torch.stack(
+                    [bound_growth(a, b, fmt, v.max_growth) for a, b in zip(w, q, strict=True)]
+                )
         else:  # each expert's own Hessian; an expert no token reached is rounded to nearest
             q = torch.empty_like(w)
             for e, h in enumerate(store["experts"] if gptq_on else [None] * len(w)):
                 prep = None if h is None else gptq_prep(h, True, v.damp)
-                q[e] = round_matrix(w[e], fmt, prep, method, bfp8)
+                q[e] = round_matrix(w[e], fmt, prep, method, bfp8, v.max_growth)
         log[n] = (fmt, rel(w, q))
         sd[p + n] = q
     return sd
@@ -1264,6 +1272,8 @@ def rounding_record(v, method, bfp8):
     rec = {"method": method}
     if v.gptq:
         rec["damp"] = v.damp
+        if v.max_growth is not None:
+            rec["max_growth"] = v.max_growth
     if method not in ("rtn", "gptq"):
         rec["formats"] = ["bfp4"]
     if search:
@@ -1401,6 +1411,33 @@ def set_tf32(device, on):
         m.allow_tf32 = bool(on)
 
 
+# families that export() rounds in its own layer loop, where [quant] max_growth applies
+LAYER_LOOP = (
+    "qwen3_5",
+    "qwen3_5_moe",
+    "lfm3",
+    "llama",
+    "ministral3",
+    "qwen3",
+    "qwen2",
+    "glm4v_text",
+    "gemma4",
+    "gemma4_unified",
+)
+
+
+def check_max_growth(cfg):
+    """Refuse a [quant] max_growth that would not take effect."""
+    bound, family = cfg.get("quant", {}).get("max_growth"), cfg["model"]["family"]
+    if bound is None:
+        return
+    if family not in LAYER_LOOP:
+        raise ValueError(f"[quant] max_growth is not supported for {family}")
+    # plain rounding alone can raise a channel's largest value by a ninth on the bfloat4_b grid
+    if isinstance(bound, bool) or not isinstance(bound, (int, float)) or not 1.125 <= bound < 1e6:
+        raise ValueError(f"[quant] max_growth {bound!r}: a number from 1.125 to 1e6")
+
+
 def export(
     cfg,
     model_dir,
@@ -1420,6 +1457,7 @@ def export(
     hessians=None,
 ):
     """Write the export of variant `spec` of the checkpoint in model_dir to out_dir."""
+    check_max_growth(cfg)
     if bfp8 is None:
         bfp8 = cfg["quant"].get("bfp8", "rtn") if cfg["model"]["family"] == "raon1_mini" else "rtn"
     if hessians is not None and cfg["model"]["family"] != "z_image_turbo":
@@ -1615,6 +1653,7 @@ def export(
     torch.set_default_device(device)
     md = Model(cfg, model_dir, device, data_dir)
     v = parse(spec, md.fam, cfg["quant"]["damp"])
+    v.max_growth = cfg["quant"].get("max_growth")
     d = Path(out_dir)
     if d.exists() and any(d.iterdir()):
         raise SystemExit(f"{d}: the output directory is not empty")
@@ -1676,7 +1715,7 @@ def export(
         hh = symmetric({"head": hh.get()})["head"]
         dn = md.fam.norm_offset + nw
         prep = gptq_prep(dn[:, None] * hh * dn[None, :], True, v.damp)
-    w = round_matrix(w, fmt, prep, method, bfp8)
+    w = round_matrix(w, fmt, prep, method, bfp8, v.max_growth)
     del cal, cctx
     save_head(md, v, d, nw, w, man, manifest_format, text_only=md.fam.name == "glm4v_text")
     (d / MANIFEST).write_text(json.dumps(man))

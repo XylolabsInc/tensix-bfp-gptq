@@ -43,6 +43,8 @@ A `--variant` string is a comma-separated list of tokens:
 - `GROUP@LAYERS=FMT` to scope specific layers (for example `36-39+50`).
 - `gptq` to quantize BFP4 groups with GPTQ instead of round to nearest, and `damp=X` for damping.
 
+`max_growth = X` in the config's `[quant]` table bounds GPTQ: an input channel whose rounded values exceed X times the channel's largest original weight goes back to plain rounding. GPTQ moves rounding errors into the channels that the calibration data hardly uses, and without a bound those can grow by orders of magnitude. The bound applies to families that `tensix_bfp.export` rounds layer by layer (`qwen3`, `qwen2`, `qwen3_5`, `qwen3_5_moe`, `llama`, `ministral3`, `lfm3`, `glm4v_text`, `gemma4`, `gemma4_unified`); the others refuse the setting. Without it, an export warns when a channel grows beyond 4 times.
+
 Formats are `bf16`, `bfp8`, and `bfp4`; unnamed groups stay `bf16` (Qwen3.5 `ab` stays `bfp8`). Additional flags:
 
 - `--method exp|gptq`: BFP4 GPTQ with exponent search (default) or without it.
