@@ -47,10 +47,10 @@ df -Pk . | awk 'NR==2 {print ($4 >= 4194304) ? "disk-ok" : "need 4 GiB"}'   # di
 ls /dev/tenstorrent        # needs the device: one node per chip (0 1 2 3 by-id on a QuietBox 2)
 ```
 
-Install `main` with pinned versions (CPU build of PyTorch):
+Install v0.5.0 with pinned versions (CPU build of PyTorch):
 
 ```sh
-git clone --depth 1 https://github.com/XylolabsInc/tensix-bfp-gptq
+git clone --branch v0.5.0 --depth 1 https://github.com/XylolabsInc/tensix-bfp-gptq
 cd tensix-bfp-gptq
 uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python --torch-backend cpu -e ".[test]" \
