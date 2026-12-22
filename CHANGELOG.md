@@ -1,15 +1,12 @@
 # Changelog
 
-## Unreleased
-
-### Fixed
-
-- Fixed `Lfm3RotaryEmbedding` `device` constructor compatibility in `tensix_bfp/export.py`, guarded optional
-  `accelerate` handling in `tensix_bfp/answers.py`, and converted `tests/test_ttnn_pack.py` pack checks to run
-  in-process to avoid UMD subprocess lock deadlocks when a device is open.
+## 0.5.0 (2026-12-22)
 
 ### Added
 
+- `scripts/install.sh` creates `.venv` and installs the package with its test tools; `--ttnn` adds ttnn 0.83.0 and
+  `--check` runs the tests.
+- Configs for Qwen3-0.6B, Qwen3-14B, Qwen3-32B and Qwen3.5-0.8B.
 - Ming-Image-0.2-Design (`ming_image`): BFP8 bundle export (`configs/ming-image-0.2-design.toml`) with the Bailing MoE
   conditioner, Qwen2 connector, DiT and Qwen-Image VAE, for square sides 256, 1024 and 2048. The exporter's `mixed`
   recipe runs on the host only, so the config lists it once a device run passes.
@@ -72,9 +69,13 @@
 ### Changed
 
 - The `ttnn` extra pins ttnn 0.83.0, and the README's simulator steps use tt-metal v0.83.0 and SFPI 7.96.0.
+- The `test` extra also installs ruff 0.17.8.
 
 ### Fixed
 
+- Fixed `Lfm3RotaryEmbedding` `device` constructor compatibility in `tensix_bfp/export.py`, guarded optional
+  `accelerate` handling in `tensix_bfp/answers.py`, and converted `tests/test_ttnn_pack.py` pack checks to run
+  in-process to avoid UMD subprocess lock deadlocks when a device is open.
 - `tools/verify_grid.py` and `tools/pack_tensix.py` copied without `packed.py` and `row_order.py` name the
   files they need instead of stopping with a `ModuleNotFoundError`.
 - `answers` refuses a verdict when the main reference run lacks a selected item.
