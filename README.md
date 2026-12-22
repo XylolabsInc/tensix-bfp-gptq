@@ -34,11 +34,11 @@ Start Claude Code, Codex, Gemini CLI or another coding agent in an empty folder 
 
 ```text
 Set up https://github.com/XylolabsInc/tensix-bfp-gptq for me.
-1. Read its README.md and AGENTS.md, then follow "Quickstart (for agents)" in the README.
+1. Read its README.md and AGENTS.md on GitHub first; the quickstart clones the repository itself.
 2. Run the prerequisite checks and tell me what is missing before you install anything.
-3. Follow the quickstart with the release it names: use the CPU build of PyTorch.
+3. Follow "Quickstart (for agents)" in the README with the release it names: use the CPU build of PyTorch.
 4. Run the smoke test. It should end with:
-   the SHA-256 in the README's smoke test
+   d239e3fe520c8c2bc73b5a0ca506cb98f999974b05031330bfd6567d970f3e2b
 5. Show me the real output, say whether it matches, and list what you installed and where.
 Ask me before you use sudo, install or load a driver, or open a card.
 ```
@@ -48,7 +48,7 @@ Then ask for what you need, for example:
 - "Quantize Qwen3-0.6B to BFP4 with GPTQ and compare its KL with plain rounding."
 - "Export the result as a packed folder for tensix-runner."
 
-Everything here runs on a CPU, and a GPU makes exports faster. Only the `ttnn` checks need a Tenstorrent card, and the agent asks before it opens one. [AGENTS.md](AGENTS.md) has the build, test and safety rules for working on the code.
+Everything here runs on a CPU, and a GPU makes exports faster. Only the `ttnn` checks need a Tenstorrent card, and the agent asks before it opens one. While cloning a release, git may warn that the tag "is not a commit"; that is harmless. [AGENTS.md](AGENTS.md) has the rules for working on the code.
 
 ## Format and method
 
@@ -64,8 +64,13 @@ The CPU path needs no Tenstorrent card.
 uname -sm                  # any OS for the CPU path; Linux x86_64 for the ttnn extra
 python3 --version          # Python 3.11 or newer; 3.12 for the ttnn extra
 uv --version               # uv 0.9.8 or newer
-ldd --version | head -1    # glibc 2.34 or newer (ttnn extra only)
 df -Pk . | awk 'NR==2 {print ($4 >= 4194304) ? "disk-ok" : "need 4 GiB"}'   # disk-ok
+```
+
+Only for the `ttnn` extra and a card, on Linux:
+
+```sh
+ldd --version | head -1    # glibc 2.34 or newer
 ls /dev/tenstorrent        # needs the device: one node per chip (0 1 2 3 by-id on a QuietBox 2)
 ```
 
