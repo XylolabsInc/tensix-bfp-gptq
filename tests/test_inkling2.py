@@ -312,7 +312,8 @@ def test_export_published_layout(tmp_path, encoding, cfg_name, expected_format):
                 torch.testing.assert_close(top[key], tensors[PREFIX + key])
     assert set(top) == expected_top
     assert top["attn_res.output_query"].dtype == torch.float32
-    torch.testing.assert_close(top["embed.weight"], tensors[PREFIX + "embed.weight"])
+    embed = tensors[PREFIX + "embed.weight"][: UNPADDED if layered_queries else None]
+    torch.testing.assert_close(top["embed.weight"], embed)
     head = _reference_snap(tensors[PREFIX + "unembed.weight"][:UNPADDED].float().T, 7).T
     torch.testing.assert_close(top["unembed.weight"], head, rtol=0, atol=0)
     assert by_path["top.safetensors"]["tensors"]["unembed.weight"]["shape"] == [UNPADDED, HIDDEN]

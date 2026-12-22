@@ -399,7 +399,7 @@ def _convert_top(read, names, config, export_format, device):
     for name, shape in shapes.items():
         if name in ("embed.weight", "unembed.weight"):
             tensor = _read_float(read, names[name], shape, (unpadded, hidden))
-            if name == "unembed.weight":
+            if name == "unembed.weight" or export_format in _LAYER_QUERY_FORMATS:
                 tensor = tensor[:unpadded]
         else:
             tensor = _read_float(read, names[name], shape)

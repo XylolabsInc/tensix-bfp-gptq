@@ -77,8 +77,8 @@ largest or one lower, that gives the smaller squared error.
 
 Expert matrices are stored as `[expert, in, out]`. The BFP4 `mlp.experts.gate_up` stores up
 columns first and gate columns second. The expert down projection, attention linears, and
-unembedding use BFP8. The exporter crops the unembedding to `unpadded_vocab_size`, keeps all
-embedding rows, and drops MTP, vision, and audio tensors.
+unembedding use BFP8. The exporter crops the unembedding to `unpadded_vocab_size`, and
+the embedding too in the Varloop layout, and drops MTP, vision, and audio tensors.
 
 The export contains `top.safetensors`, one `layers-NN.safetensors` per layer, and `export.json`
 with tensor shapes, precisions, and shard checksums.
