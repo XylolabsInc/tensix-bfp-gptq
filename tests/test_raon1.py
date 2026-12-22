@@ -23,7 +23,7 @@ RECIPE = ROOT / "configs/raon-1-mini.toml"
 @pytest.fixture
 def upstream(tmp_path):
     path = os.environ.get("RAON1_MODEL_DIR")
-    ref = Path(path) if path else ROOT / ".port-ref/Raon-1-mini/bfp4m"
+    ref = Path(path) if path else ROOT / "Raon-1-mini"
     files = ("configuration_raon1_mini.py", "modeling_raon1_mini.py")
     if not all((ref / name).is_file() for name in files):
         if path:
