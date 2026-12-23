@@ -35,7 +35,7 @@ ruff check . && ruff format --check .
 
 A change to `bfp.py`, `gptq.py`, `export.py`, `packed.py` or `tools/` also runs the ttnn tests:
 Python 3.12 with `.[ttnn]` and ttsim, set up as the
-[README's agent quickstart](README.md#quickstart-for-agents) shows, then `python tests/test_ttnn_pack.py`.
+[agent quickstart](docs/agent-quickstart.md) shows, then `python tests/test_ttnn_pack.py`.
 
 ## Rules
 
