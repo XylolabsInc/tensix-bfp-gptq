@@ -126,7 +126,7 @@ python -m tensix_bfp.zimage_quality --config "$CONFIG" --model "$MODEL" \
     --out "$OUT/quality" --device cuda:0
 ```
 
-Calibration captures original BF16 projection inputs across the eight positive noise levels (evaluating Qwen once per caption with learned caption pad rows flowing through refiners and joint blocks) and checkpoints cumulative FP32 Gram triangles per site (restarts resume cleanly with matching inputs; use fresh directories for older pre-receipt artifacts).
+Calibration captures original BF16 projection inputs across the eight positive noise levels (evaluating Qwen once per caption with learned caption pad rows flowing through refiners and joint blocks) and checkpoints cumulative FP32 Gram triangles per site (restarts resume cleanly with matching inputs).
 
 The mixed bundle applies activation-order GPTQ to BF16 MLP weights (`0.1x` mean Hessian diagonal, exponent offsets `-1` and `0`) and BFP8 RTN to attention. Put calibration-selected MLP promotions under `[quant.promotions]` before held-out runs. `zimage_quality` checks prompt digests, IDs, seeds, sizes, and steps against the config, scores both candidates against Diffusers BF16 from the same FP32 initial latent, and writes final FP32 latents, `[0, 1]` RGB arrays, and `report.json` (`quantization_passed`, per-size metrics, prompt tails).
 

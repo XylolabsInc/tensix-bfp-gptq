@@ -17,22 +17,24 @@
   <a href="docs/"><img src="https://img.shields.io/badge/docs-read-007ec6" alt="Documentation"></a>
 </p>
 
-Quantize Hugging Face model weights to BFP4 or BFP8, the 4-bit and 8-bit block floating-point formats of Tenstorrent Tensix chips. With `Qwen/Qwen3-4B` downloaded to `Qwen3-4B/` and the [calibration data](#export-a-model) fetched, this exports Qwen3-4B:
-
-```sh
-python -m tensix_bfp.export --config configs/qwen3-4b.toml --model Qwen3-4B --out Qwen3-4B-BFP4 \
-  --variant all=bfp4,lm_head=bf16,gptq
-```
-
-The packed BFP4 export of Qwen3-4B agreed with BF16 on [89.30%](https://huggingface.co/Xylolabs/Qwen3-4B-Tenstorrent-Tensix/blob/021c5b8b357854f29c16801de88cc08b7dcb3f25/BENCHMARKS.md#L9) of top-token predictions across English and Korean text from WikiText-2 and Korean Wikipedia, with and without the chat template.
+Quantize Hugging Face model weights to BFP4 or BFP8, the 4-bit and 8-bit block floating-point formats of Tenstorrent Tensix chips. The packed BFP4 export of Qwen3-4B agreed with BF16 on [89.30%](https://huggingface.co/Xylolabs/Qwen3-4B-Tenstorrent-Tensix/blob/021c5b8b357854f29c16801de88cc08b7dcb3f25/BENCHMARKS.md#L9) of top-token predictions across English and Korean text from WikiText-2 and Korean Wikipedia, with and without the chat template.
 
 [Hugging Face collection](https://huggingface.co/collections/Xylolabs/tenstorrent-tensix-bfp4-bfp8-6b043e4d8a67f2e9f58155cb) · [Xylolabs](https://xylolabs.com)
 
-## Quickstart for humans
+## Quickstart with agents
+
+```sh
+claude "Set up https://github.com/XylolabsInc/tensix-bfp-gptq by following its docs/agent-quickstart.md"
+```
+
+Codex and other coding agents take the same text.
+
+## Slowstart for humans
 
 These steps are for Linux or macOS and need no Tenstorrent card. They install the package with [uv](https://docs.astral.sh/uv/), download Qwen3-0.6B (1.5 GB), round its weights to BFP4 on the CPU and check the result:
 
 ```sh
+sudo apt update && sudo apt install -y curl git   # Ubuntu and Debian
 curl -LsSf https://astral.sh/uv/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
 git clone --branch v0.5.0 --depth 1 https://github.com/XylolabsInc/tensix-bfp-gptq
@@ -55,20 +57,6 @@ The export takes a few minutes. The last command prints:
 `Qwen3-0.6B-BFP4/` is a normal checkpoint whose weights already sit on the BFP4 grid, so TT-NN, Tenstorrent's library, packs them without rounding again.
 
 This is plain rounding. GPTQ, which uses calibration text, keeps more accuracy: [Export a model](#export-a-model) shows it, together with packing and evaluation, and it is much faster on a CUDA GPU (leave out `--torch-backend cpu`). [docs/reference.md](docs/reference.md) has the variant syntax and the packed format, and [docs/models.md](docs/models.md) lists the configs.
-
-## Quickstart for agents
-
-Start Claude Code, Codex or another coding agent in an empty folder and paste this:
-
-```text
-Set up https://github.com/XylolabsInc/tensix-bfp-gptq for me.
-Read README.md, AGENTS.md and docs/agent-quickstart.md there first, then follow
-docs/agent-quickstart.md. Show me the real output of the smoke test. It should end with:
-d239e3fe520c8c2bc73b5a0ca506cb98f999974b05031330bfd6567d970f3e2b
-Ask me before you use sudo, install a driver or open a card.
-```
-
-[docs/agent-quickstart.md](docs/agent-quickstart.md) has the host checks, install steps with fixed versions and fixes for common errors.
 
 ## Format and method
 
