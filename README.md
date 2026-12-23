@@ -17,7 +17,7 @@
   <a href="docs/"><img src="https://img.shields.io/badge/docs-read-007ec6" alt="Documentation"></a>
 </p>
 
-Quantize Hugging Face model weights to BFP4 or BFP8 for Tenstorrent Tensix. [Prepare the model and calibration data](#export-a-model), then export Qwen3-4B.
+Quantize Hugging Face model weights to BFP4 or BFP8, the 4-bit and 8-bit block floating-point formats of Tenstorrent Tensix chips. With `Qwen/Qwen3-4B` downloaded to `Qwen3-4B/` and the [calibration data](#export-a-model) fetched, this exports Qwen3-4B:
 
 ```sh
 python -m tensix_bfp.export --config configs/qwen3-4b.toml --model Qwen3-4B --out Qwen3-4B-BFP4 \
@@ -28,26 +28,53 @@ The packed BFP4 export of Qwen3-4B agreed with BF16 on [89.30%](https://huggingf
 
 [Hugging Face collection](https://huggingface.co/collections/Xylolabs/tenstorrent-tensix-bfp4-bfp8-6b043e4d8a67f2e9f58155cb) · [Xylolabs](https://xylolabs.com)
 
+## Quickstart for humans
+
+These steps are for Linux or macOS and need no Tenstorrent card. They install the package with [uv](https://docs.astral.sh/uv/), download Qwen3-0.6B (1.5 GB), round its weights to BFP4 on the CPU and check the result:
+
+```sh
+curl -LsSf https://astral.sh/uv/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+git clone --branch v0.5.0 --depth 1 https://github.com/XylolabsInc/tensix-bfp-gptq
+cd tensix-bfp-gptq
+uv venv --python 3.12 .venv && source .venv/bin/activate
+uv pip install --torch-backend cpu -e .
+
+uvx hf download Qwen/Qwen3-0.6B --local-dir Qwen3-0.6B
+python -m tensix_bfp.export --config configs/qwen3-0.6b.toml --model Qwen3-0.6B \
+  --out Qwen3-0.6B-BFP4 --variant all=bfp4,lm_head=bf16
+python tools/verify_grid.py Qwen3-0.6B-BFP4
+```
+
+The export takes a few minutes. The last command prints:
+
+```text
+196 matrices checked, 0 off the grid
+```
+
+`Qwen3-0.6B-BFP4/` is a normal checkpoint whose weights already sit on the BFP4 grid, so TT-NN, Tenstorrent's library, packs them without rounding again.
+
+This is plain rounding. GPTQ, which uses calibration text, keeps more accuracy: [Export a model](#export-a-model) shows it, together with packing and evaluation, and it is much faster on a CUDA GPU (leave out `--torch-backend cpu`). [docs/reference.md](docs/reference.md) has the variant syntax and the packed format, and [docs/models.md](docs/models.md) lists the configs.
+
+## Quickstart for agents
+
+Start Claude Code, Codex or another coding agent in an empty folder and paste this:
+
+```text
+Set up https://github.com/XylolabsInc/tensix-bfp-gptq for me.
+Read README.md, AGENTS.md and docs/agent-quickstart.md there first, then follow
+docs/agent-quickstart.md. Show me the real output of the smoke test. It should end with:
+d239e3fe520c8c2bc73b5a0ca506cb98f999974b05031330bfd6567d970f3e2b
+Ask me before you use sudo, install a driver or open a card.
+```
+
+[docs/agent-quickstart.md](docs/agent-quickstart.md) has the host checks, install steps with fixed versions and fixes for common errors.
+
 ## Format and method
 
 TT-NN computes `x @ W` with `W` transposed to `[in, out]`. Each 16-element tile row shares one 8-bit exponent (the max of the 16), plus sign and mantissa with an explicit leading 1: 3 mantissa bits for BFP4 (4.5 bits per weight) and 7 for BFP8 (8.5 bits per weight). `tensix_bfp.bfp.bfp()` matches `tt-metal`'s host packer bit-for-bit.
 
 GPTQ (Frantar et al., 2022) quantizes one input channel at a time and propagates error across remaining columns. For BFP4, the default `exp` method also tries one exponent step lower per block and keeps the smaller error. Weights stay exact in `ttnn.as_tensor`, `tt-transformers --use_hf_rope`, and `tt-metal` demos at matching dtypes (`tt-transformers` without `--use_hf_rope` and `tt-forge`'s `experimental_weight_dtype` re-quantize them).
-
-## Quickstart
-
-tensix-bfp-gptq rounds the linear-layer weights of a Hugging Face model to the BFP4 or BFP8 grid TT-NN uses on Tensix and writes a bf16 safetensors checkpoint that TT-NN packs as it is. Quantization runs on a CPU or a CUDA GPU; only the ttnn checks need a card or ttsim.
-
-```sh
-git clone --branch v0.5.0 --depth 1 https://github.com/XylolabsInc/tensix-bfp-gptq
-cd tensix-bfp-gptq
-```
-
-1. `./scripts/install.sh` creates `.venv` and installs the package with pytest and ruff. `--check` also runs the tests; `--ttnn` adds `ttnn` 0.83.0 (Linux x86_64, Python 3.12). To use an existing environment instead, run `pip install .`, `pip install ".[ttnn]"` or `pip install ".[test]"`.
-2. `source .venv/bin/activate`, then follow [Export a model](#export-a-model): fetch the calibration texts, export, check the grid, pack, evaluate.
-3. [docs/reference.md](docs/reference.md) has the variant syntax, the packed tile format and the ttsim setup; [docs/models.md](docs/models.md) lists every config. [AGENTS.md](AGENTS.md) has the rules for changing the code.
-
-[docs/agent-quickstart.md](docs/agent-quickstart.md) has a prompt for coding agents, the host checks and the common failures.
 
 ## Export a model
 

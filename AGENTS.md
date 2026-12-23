@@ -26,7 +26,7 @@ that TT-NN packs as they are. The README covers the method and every command.
 
 ## Setup and checks
 
-In the README quickstart's environment, which pins every package (`uv` environments have no `pip`):
+In the [agent quickstart](docs/agent-quickstart.md)'s environment, which pins every package (`uv` environments have no `pip`):
 
 ```
 pytest
