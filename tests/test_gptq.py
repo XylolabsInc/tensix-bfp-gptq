@@ -75,12 +75,18 @@ def test_gptq_many_equals_gptq():
         assert torch.equal(q, gptq(w, None, "bfp4", prep=prep)[0])
 
 
-def test_dead_columns():
+@pytest.mark.parametrize("fmt", ["bfp4", "bfp8"])
+def test_dead_columns_are_rounded_to_nearest(fmt):
     w, h = problem(seed=3)
     h[5, :] = 0
     h[:, 5] = 0
-    q = gptq(w, h, "bfp4", damp=0.1)[0]
-    assert on_grid(q, "bfp4") and (q[:, 5] == 0).all()
+    prep = gptq_prep(h, True, 0.1)
+    results = [gptq(w, h, fmt, damp=0.1)[0], *gptq_many(torch.stack([w, w]), [prep, prep], fmt)]
+    if fmt == "bfp4":
+        results.append(gptq_search(w, prep))
+    for q in results:
+        assert on_grid(q, fmt)
+        assert torch.equal(q[:, 5], quantize(w, fmt)[:, 5])
 
 
 def test_pack_round_trip():

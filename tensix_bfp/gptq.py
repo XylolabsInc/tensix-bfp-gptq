@@ -6,7 +6,8 @@ GPTQ rounds a weight one input channel (column) at a time and spreads each colum
 error over the columns not yet rounded, through the upper Cholesky factor of the damped inverse
 Hessian H = E[x^T x] of the projection's input. A BFP block (16 output channels of one input
 channel) lies inside one column, so any column order works; columns go by decreasing diag(H)
-(act order).
+(act order). An input channel that was zero in the whole calibration says nothing about its weights:
+they are rounded to nearest.
 
 gptq_search() is GPTQ for bfloat4_b whose per-block exponent is searched at every column: the
 block's largest exponent E and E - 1 are both tried and the smaller squared error is kept.
@@ -76,6 +77,7 @@ def gptq(w, h, fmt, block=128, damp=0.01, act_order=True, prep=None):
         prep = gptq_prep(h, act_order, damp)
     perm, hinv, dead = prep
     assert (perm is not None) == act_order, "gptq: the prep's column order does not match"
+    original = w
     w = w.float().clone()
     cols = w.shape[1]
     w[:, dead] = 0
@@ -103,6 +105,8 @@ def gptq(w, h, fmt, block=128, damp=0.01, act_order=True, prep=None):
             w[:, i2:] -= err1 @ hinv[i1:i2, i2:]
     if perm is not None:
         q = q[:, torch.argsort(perm)]
+    if dead.any():
+        q[:, dead] = bfp_weight(original[:, dead], bits)
     return q, loss.item(), None
 
 
@@ -143,9 +147,11 @@ def gptq_many(ws, preps, fmt, block=128, outer="mul"):
         if i2 < cols:
             for j in range(n):
                 w[j, :, i2:] -= err1[j] @ hinv[j, i1:i2, i2:]
-    for j, (perm, _, _) in enumerate(preps):
+    for j, (perm, _, dead) in enumerate(preps):
         if perm is not None:
             q[j] = q[j][:, torch.argsort(perm)]
+        if dead.any():
+            q[j][:, dead] = bfp_weight(ws[j][:, dead], bits)
     return q
 
 
@@ -191,6 +197,7 @@ def gptq_search(w, prep, block=128, cands=EXP_OFFSETS):
     (column order from prep). On a CUDA device each full column block replays a CUDA graph of its
     steps. Returns the rounded weight as float32."""
     perm, hinv, dead = prep
+    original = w
     w = w.float().clone()
     rows, cols = w.shape
     w[:, dead] = 0
@@ -216,6 +223,8 @@ def gptq_search(w, prep, block=128, cands=EXP_OFFSETS):
             w[:, i2:] -= err1 @ hinv[i1:i2, i2:]
     if perm is not None:
         q = q[:, torch.argsort(perm)]
+    if dead.any():
+        q[:, dead] = bfp_weight(original[:, dead], 3)
     return q
 
 

@@ -19,6 +19,8 @@
 
 ### Fixed
 
+- GPTQ rounds the weights of an input channel to nearest if the channel was zero in the whole calibration. Earlier versions
+  set these weights to zero.
 - Earlier versions of the Inkling-2 exporter could not read the published checkpoints.
   The exporter now reads their expert weights and writes the text-only layout.
 
