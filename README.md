@@ -93,7 +93,7 @@ See the [Inkling-2 and Varloop recipe](docs/models.md#inkling-2-and-varloop).
 
 ## Supported models
 
-29 model families under `configs/`: Qwen3, Qwen2.5, Qwen3.5/3.8, Qwen3.5/3.6 MoE, Qwen4 MoE, Gemma 4, Llama 3.x, Ministral 3, LFM3, GLM-4.6V-Flash, MiniCPM5 MoE, Raon-1-mini, GigaChat4, Maxwell MoE, Nemotron-H, FLUNG-8B, Inkling-2, LemonDecider, Granite Embedding Vision, Whisper, Cohere Transcribe 2.0, Qwen3-TTS, Chronos-3, GR00T, RLDX-1.1, Z-Image-Turbo, Ming-Image, and Kandinsky ImageSR 2.0. See [docs/models.md](docs/models.md) for the full config table and per-family export workflows.
+29 model families under `configs/`: Qwen3, Qwen2.5, Qwen3.5/3.8, Qwen3.5/3.6 MoE, Qwen4 MoE, Gemma 4, Llama 3.x, Ministral 3, LFM3, GLM-4.6V-Flash, MiniCPM5 MoE, Raon-1-mini, GigaChat4, Maxwell MoE, Nemotron-H, FLUNG-8B, Inkling-2, Varloop, LemonDecider, Granite Embedding Vision, Whisper, Cohere Transcribe 2.0, Qwen3-TTS, Chronos-3, GR00T, RLDX-1.1, Z-Image-Turbo, Ming-Image, and Kandinsky ImageSR 2.0. See [docs/models.md](docs/models.md) for the full config table and per-family export workflows.
 
 ## Tests
 
