@@ -23,11 +23,11 @@ Quantize Hugging Face model weights to BFP4 or BFP8, the 4-bit and 8-bit block f
 
 ## Quickstart with agents
 
-```sh
-claude "Set up https://github.com/XylolabsInc/tensix-bfp-gptq by following its docs/agent-quickstart.md"
-```
+Give your coding agent this prompt:
 
-Codex and other coding agents take the same text.
+```text
+Set up https://github.com/XylolabsInc/tensix-bfp-gptq by following its docs/agent-quickstart.md
+```
 
 ## Slowstart for humans
 
