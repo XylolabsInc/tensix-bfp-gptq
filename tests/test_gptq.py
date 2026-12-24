@@ -6,10 +6,12 @@ only, CPU)."""
 import pytest
 import torch
 
+from tensix_bfp import gptq as gptq_module
 from tensix_bfp.bfp import on_grid, quantize
 from tensix_bfp.export import pack, symmetric, unpack
 from tensix_bfp.gptq import (
     Hessian,
+    check_inputs_kept,
     gptq,
     gptq_many,
     gptq_prep,
@@ -87,6 +89,38 @@ def test_dead_columns_are_rounded_to_nearest(fmt):
     for q in results:
         assert on_grid(q, fmt)
         assert torch.equal(q[:, 5], quantize(w, fmt)[:, 5])
+
+
+def test_a_lost_input_channel_stops_gptq(monkeypatch):
+    w, h = problem(seed=3)
+    h[5, :] = 0
+    h[:, 5] = 0
+    prep = gptq_prep(h, True, 0.1)
+    # without the rounding of channels that calibration never saw
+    monkeypatch.setattr(gptq_module, "bfp_weight", lambda x, *a: torch.zeros_like(x))
+    for run in (
+        lambda: gptq(w, h, "bfp8"),
+        lambda: gptq_many(torch.stack([w, w]), [prep, prep], "bfp4"),
+        lambda: gptq_search(w, prep),
+    ):
+        with pytest.raises(ValueError, match="input channels lost all their weights"):
+            run()
+
+
+def test_check_inputs_kept():
+    w, _ = problem()
+    w[:, 0] = 0  # zero in the original too
+    before = gptq_module.checked
+    check_inputs_kept(w, w)
+    check_inputs_kept(torch.stack([w, w]), torch.stack([w, w]))
+    assert gptq_module.checked == before + 3
+    q = w.clone()
+    q[:, 7] = 0
+    with pytest.raises(ValueError, match="1 input channels lost"):
+        check_inputs_kept(torch.stack([w, w]), torch.stack([w, q]))
+    w[3, 9] = float("nan")
+    with pytest.raises(ValueError, match="NaN or Inf"):
+        check_inputs_kept(w, w)
 
 
 def test_pack_round_trip():

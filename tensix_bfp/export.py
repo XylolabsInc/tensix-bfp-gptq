@@ -43,6 +43,7 @@ import torch
 from packaging.version import Version
 
 from . import data as datamod
+from . import gptq as gptq_module
 from .bfp import EXP_OFFSETS, bfp_search_weight, bfp_weight, parse_fmt, quantize, rel
 from .chronos3 import ATTENTION as CHRONOS3_ATTENTION
 from .chronos3 import MLP as CHRONOS3_MLP
@@ -1807,6 +1808,8 @@ def main(argv=None):
         ple_format=a.ple_format,
         hessians=a.hessians,
     )
+    if gptq_module.checked:
+        print(f"GPTQ: {gptq_module.checked} matrices, no input channel lost", flush=True)
     return 0
 
 

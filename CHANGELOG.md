@@ -20,7 +20,9 @@
 ### Fixed
 
 - GPTQ rounds the weights of an input channel to nearest if the channel was zero in the whole calibration. Earlier versions
-  set these weights to zero.
+  set these weights to zero. Weights exported before keep the zeros until they are exported again.
+- GPTQ stops with an error if an input channel loses all its weights, or if a weight is NaN or Inf. `tensix_bfp.export`
+  prints how many matrices it checked.
 - Earlier versions of the Inkling-2 exporter could not read the published checkpoints.
   The exporter now reads their expert weights and writes the text-only layout.
 

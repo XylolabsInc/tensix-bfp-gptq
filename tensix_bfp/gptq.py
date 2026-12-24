@@ -66,6 +66,24 @@ def gptq_prep(h, act_order=True, damp=0.01, *, damp_from_original=False):
     return perm, hinv, dead
 
 
+checked = 0  # matrices that check_inputs_kept() passed in this process
+
+
+def check_inputs_kept(w, q):
+    """ValueError if an input channel of an [out, in] matrix, or of one in a stack, is all zero in the
+    rounded q but not in the original w. A BFP block holds 16 outputs of one input channel, so
+    rounding to nearest keeps its largest weight, and a channel without any points to a fault. The
+    calibration loss doesn't show it: it happens to inputs that calibration never saw."""
+    global checked
+    had, has = (torch.maximum(x.amax(-2), -x.amin(-2)).float() for x in (w, q))
+    if not (had.isfinite().all() and has.isfinite().all()):
+        raise ValueError("GPTQ: a weight is NaN or Inf")
+    lost = (had > 1e-30) & (has == 0)
+    if lost.any():
+        raise ValueError(f"GPTQ: {int(lost.sum())} input channels lost all their weights")
+    checked += lost[..., 0].numel()
+
+
 def gptq(w, h, fmt, block=128, damp=0.01, act_order=True, prep=None):
     """GPTQ of the [out, in] weight w to fmt ("bfp8" or "bfp4"; "bf16" rounds to nearest) with
     the input's Hessian h [in, in] or its gptq_prep(). Returns (the rounded weight as float32,
@@ -107,6 +125,7 @@ def gptq(w, h, fmt, block=128, damp=0.01, act_order=True, prep=None):
         q = q[:, torch.argsort(perm)]
     if dead.any():
         q[:, dead] = bfp_weight(original[:, dead], bits)
+    check_inputs_kept(original, q)
     return q, loss.item(), None
 
 
@@ -152,6 +171,7 @@ def gptq_many(ws, preps, fmt, block=128, outer="mul"):
             q[j] = q[j][:, torch.argsort(perm)]
         if dead.any():
             q[j][:, dead] = bfp_weight(ws[j][:, dead], bits)
+    check_inputs_kept(ws, q)
     return q
 
 
@@ -225,6 +245,7 @@ def gptq_search(w, prep, block=128, cands=EXP_OFFSETS):
         q = q[:, torch.argsort(perm)]
     if dead.any():
         q[:, dead] = bfp_weight(original[:, dead], 3)
+    check_inputs_kept(original, q)
     return q
 
 
