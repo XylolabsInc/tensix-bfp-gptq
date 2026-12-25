@@ -70,7 +70,8 @@ GPTQ (Frantar et al., 2022) quantizes one input channel at a time and propagates
 # 1. Fetch calibration texts (WikiText-2 + Korean Wikipedia extracts)
 python -m tensix_bfp.data fetch
 
-# 2. Export a model to BFP4 with GPTQ (one layer in memory at a time)
+# 2. Download the checkpoint and export it to BFP4 with GPTQ (one layer in memory at a time)
+uvx hf download Qwen/Qwen3-4B --local-dir Qwen3-4B
 python -m tensix_bfp.export --config configs/qwen3-4b.toml --model Qwen3-4B --out Qwen3-4B-BFP4 \
     --variant all=bfp4,lm_head=bf16,gptq
 
@@ -85,7 +86,7 @@ python -m tensix_bfp.answers run Qwen3-4B-BFP4 --tokenizer Qwen3-4B --out export
 python -m tensix_bfp.answers score export.json --ref bf16.json
 ```
 
-Variant syntax, packed tile wire format, reproduction pins, and evaluation flags live in [docs/reference.md](docs/reference.md).
+Add `--device cpu` to `tensix_bfp.answers run` on hosts without CUDA. Variant syntax, packed tile wire format, reproduction pins, and evaluation flags live in [docs/reference.md](docs/reference.md).
 
 Inkling-2 and Varloop use `--variant bfp4` with a local checkpoint. The exporter rounds the text
 weights without calibration and writes `top.safetensors`, one shard per layer, and `export.json`.
@@ -96,6 +97,8 @@ See the [Inkling-2 and Varloop recipe](docs/models.md#inkling-2-and-varloop).
 29 model families under `configs/`: Qwen3, Qwen2.5, Qwen3.5/3.8, Qwen3.5/3.6 MoE, Qwen4 MoE, Gemma 4, Llama 3.x, Ministral 3, LFM3, GLM-4.6V-Flash, MiniCPM5 MoE, Raon-1-mini, GigaChat4, Maxwell MoE, Nemotron-H, FLUNG-8B, Inkling-2, Varloop, LemonDecider, Granite Embedding Vision, Whisper, Cohere Transcribe 2.0, Qwen3-TTS, Chronos-3, GR00T, RLDX-1.1, Z-Image-Turbo, Ming-Image, and Kandinsky ImageSR 2.0. See [docs/models.md](docs/models.md) for the full config table and per-family export workflows.
 
 ## Tests
+
+Install the `test` extra first (`uv pip install -e ".[test]"`):
 
 ```sh
 pytest                           # ttnn tests skip without ttnn or a chip
