@@ -19,8 +19,6 @@
 
 Quantize Hugging Face model weights to BFP4 or BFP8, the 4-bit and 8-bit block floating-point formats of Tenstorrent Tensix chips. The packed BFP4 export of Qwen3-4B agreed with BF16 on [89.30%](https://huggingface.co/Xylolabs/Qwen3-4B-Tenstorrent-Tensix/blob/021c5b8b357854f29c16801de88cc08b7dcb3f25/BENCHMARKS.md#L9) of top-token predictions across English and Korean text from WikiText-2 and Korean Wikipedia, with and without the chat template.
 
-[Hugging Face collection](https://huggingface.co/collections/Xylolabs/tenstorrent-tensix-bfp4-bfp8-6b043e4d8a67f2e9f58155cb) · [Xylolabs](https://xylolabs.com)
-
 ## Quickstart with agents
 
 Give your coding agent this prompt:
